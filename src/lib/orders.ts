@@ -60,12 +60,25 @@ export function filterOrders(orders: Order[], filter: OrderFilter): Order[] {
   );
 }
 
-export type StatusCounts = Record<OrderStatus | "all", number>;
+export type StatusTotals = Record<OrderStatus | "all", { count: number; cents: number }>;
 
-export function countByStatus(orders: Order[]): StatusCounts {
-  const counts: StatusCounts = { "to-ship": 0, shipped: 0, delivered: 0, returned: 0, all: orders.length };
-  for (const order of orders) counts[order.fulfillment.status] += 1;
-  return counts;
+export function totalsByStatus(orders: Order[]): StatusTotals {
+  const none = () => ({ count: 0, cents: 0 });
+  const totals: StatusTotals = {
+    "to-ship": none(),
+    shipped: none(),
+    delivered: none(),
+    returned: none(),
+    all: none(),
+  };
+  for (const order of orders) {
+    const cents = orderTotal(order);
+    for (const total of [totals[order.fulfillment.status], totals.all]) {
+      total.count += 1;
+      total.cents += cents;
+    }
+  }
+  return totals;
 }
 
 /** An order that has waited this many days is late. */
@@ -73,27 +86,4 @@ export const LATE_AFTER_DAYS = 3;
 
 export function isLate(order: Order, today: Day): boolean {
   return order.fulfillment.status === "to-ship" && daysBetween(order.placedOn, today) >= LATE_AFTER_DAYS;
-}
-
-export type OrderWorkload = {
-  toShip: { count: number; cents: number };
-  lateCount: number;
-  onTheWay: { count: number; cents: number };
-  returned: { count: number; cents: number };
-};
-
-/** What the shop has to handle now. Returns cover the last 30 days, the rest covers every open order. */
-export function summarizeWorkload(orders: Order[], today: Day): OrderWorkload {
-  const totals = (group: Order[]) => ({
-    count: group.length,
-    cents: group.reduce((sum, order) => sum + orderTotal(order), 0),
-  });
-  const withStatus = (status: OrderStatus) => orders.filter((order) => order.fulfillment.status === status);
-
-  return {
-    toShip: totals(withStatus("to-ship")),
-    lateCount: orders.filter((order) => isLate(order, today)).length,
-    onTheWay: totals(withStatus("shipped")),
-    returned: totals(withStatus("returned").filter((order) => daysBetween(order.placedOn, today) < 30)),
-  };
 }

@@ -28,7 +28,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
               <AppSidebar />
               <SidebarInset className="min-w-0">
                 {children}
-                <footer className="mt-auto px-4 py-6 text-xs text-muted-foreground lg:px-6">
+                <footer className="mt-auto px-4 py-4 text-xs text-muted-foreground lg:px-6">
                   Sample project by Shendy Pratama. The shop, its customers and all numbers are made up. Changes reset
                   when you reload the page.
                 </footer>

@@ -4,9 +4,11 @@ import { createContext, useContext, useEffect, useState, type ReactNode } from "
 import { shipOrder, type Order, type Shipment } from "@/lib/orders";
 import { fetchOrders } from "@/lib/orders-api";
 
+type OrdersState = { status: "loading" } | { status: "failed" } | { status: "ready"; orders: Order[] };
+
 type OrdersContextValue = {
-  /** Null while the orders load. */
-  orders: Order[] | null;
+  state: OrdersState;
+  retry: () => void;
   ship: (id: string, shipment: Shipment) => void;
 };
 
@@ -14,21 +16,35 @@ const OrdersContext = createContext<OrdersContextValue | null>(null);
 
 /** Lives in the root layout, so orders load once and moving between pages shows no placeholder. */
 export function OrdersProvider({ children }: { children: ReactNode }) {
-  const [orders, setOrders] = useState<Order[] | null>(null);
+  const [state, setState] = useState<OrdersState>({ status: "loading" });
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     let ignore = false;
-    fetchOrders().then((loaded) => {
-      if (!ignore) setOrders(loaded);
-    });
+    fetchOrders().then(
+      (orders) => {
+        if (!ignore) setState({ status: "ready", orders });
+      },
+      () => {
+        if (!ignore) setState({ status: "failed" });
+      },
+    );
     return () => {
       ignore = true;
     };
-  }, []);
+  }, [attempt]);
 
-  const ship = (id: string, shipment: Shipment) => setOrders((current) => current && shipOrder(current, id, shipment));
+  const retry = () => {
+    setState({ status: "loading" });
+    setAttempt((current) => current + 1);
+  };
 
-  return <OrdersContext value={{ orders, ship }}>{children}</OrdersContext>;
+  const ship = (id: string, shipment: Shipment) =>
+    setState((current) =>
+      current.status === "ready" ? { ...current, orders: shipOrder(current.orders, id, shipment) } : current,
+    );
+
+  return <OrdersContext value={{ state, retry, ship }}>{children}</OrdersContext>;
 }
 
 export function useOrders(): OrdersContextValue {

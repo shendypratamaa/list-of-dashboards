@@ -3,7 +3,7 @@
 set -eu
 cd "$(dirname "$0")/.."
 
-PAGES_BASE_PATH=/store-sales-dashboard npm run build
+PAGES_BASE_PATH=/list-of-dashboards npm run build
 touch out/.nojekyll # Without this file, GitHub Pages hides the _next folder.
 
 index="$(mktemp -d)/index"

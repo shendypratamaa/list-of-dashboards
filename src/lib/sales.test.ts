@@ -1,9 +1,10 @@
 import { describe, expect, it } from "vitest";
 import type { Order } from "./orders";
-import { countByStatus, filterOrders, orderTotal, shipOrder, summarizeWorkload } from "./orders";
+import { filterOrders, isLate, orderTotal, shipOrder, totalsByStatus } from "./orders";
 import { ordersToCsv } from "./orders-csv";
 import { createSampleOrders, TODAY } from "./sample-orders";
-import { averageOrder, changeRatio, summarizeSales } from "./sales";
+import { METRIC_DEFINITIONS } from "./sales-metrics";
+import { changeRatio, groupDays, summarizeSales } from "./sales";
 
 const shipment = { carrier: "DHL", trackingNumber: "1234567890" } as const;
 
@@ -46,22 +47,44 @@ describe("summarizeSales", () => {
     });
     expect(summary.points[0]).toEqual({
       day: "2026-12-14",
-      cents: 1000,
       previousDay: "2026-12-07",
-      previousCents: 1000,
+      current: { cents: 1000, orderCount: 1, returnedCount: 1 },
+      previous: { cents: 1000, orderCount: 1, returnedCount: 0 },
     });
     expect(summary.points[6]).toEqual({
       day: "2026-12-20",
-      cents: 1000,
       previousDay: "2026-12-13",
-      previousCents: 5000,
+      current: { cents: 1000, orderCount: 1, returnedCount: 0 },
+      previous: { cents: 5000, orderCount: 1, returnedCount: 0 },
     });
+  });
+
+  it("groups days without losing sales, with a shorter last group", () => {
+    const { points } = summarizeSales(orders, { period: 7, channel: "all" }, "2026-12-20");
+    expect(groupDays(points, 5)).toEqual([
+      {
+        day: "2026-12-14",
+        lastDay: "2026-12-18",
+        previousDay: "2026-12-07",
+        previousLastDay: "2026-12-11",
+        current: { cents: 1000, orderCount: 1, returnedCount: 1 },
+        previous: { cents: 1000, orderCount: 1, returnedCount: 0 },
+      },
+      {
+        day: "2026-12-19",
+        lastDay: "2026-12-20",
+        previousDay: "2026-12-12",
+        previousLastDay: "2026-12-13",
+        current: { cents: 1000, orderCount: 1, returnedCount: 0 },
+        previous: { cents: 5000, orderCount: 1, returnedCount: 0 },
+      },
+    ]);
   });
 
   it("applies the channel to every number", () => {
     const summary = summarizeSales(orders, { period: 7, channel: "Marketplace" }, "2026-12-20");
     expect(summary).toMatchObject({ current: { cents: 1000, orderCount: 1 }, previous: { cents: 0 } });
-    expect(summary.channels).toEqual([{ channel: "Marketplace", cents: 1000, share: 1 }]);
+    expect(summary.channels).toEqual([{ channel: "Marketplace", orderCount: 1, cents: 1000, share: 1 }]);
   });
 
   it("returns zeros when nothing was sold", () => {
@@ -76,8 +99,9 @@ describe("summarizeSales", () => {
     const sum = (rows: { cents: number }[]) => rows.reduce((total, row) => total + row.cents, 0);
     expect(summary.current.cents).toBeGreaterThan(0);
     expect(summary.previous.cents).toBeGreaterThan(0);
-    expect(sum(summary.points)).toBe(summary.current.cents);
+    expect(sum(summary.points.map((point) => point.current))).toBe(summary.current.cents);
     expect(sum(summary.products)).toBe(summary.current.cents);
+    expect(sum(summary.cities)).toBe(summary.current.cents);
     expect(sum(summary.channels)).toBe(summary.current.cents);
   });
 });
@@ -92,10 +116,10 @@ describe("changeRatio", () => {
   });
 });
 
-describe("averageOrder", () => {
-  it("is zero without orders", () => {
-    expect(averageOrder({ cents: 0, orderCount: 0, returnedCount: 0 })).toBe(0);
-    expect(averageOrder({ cents: 900, orderCount: 3, returnedCount: 0 })).toBe(300);
+describe("average order", () => {
+  it("has no value without orders", () => {
+    expect(METRIC_DEFINITIONS.average.read({ cents: 0, orderCount: 0, returnedCount: 0 })).toBeNull();
+    expect(METRIC_DEFINITIONS.average.read({ cents: 900, orderCount: 3, returnedCount: 0 })).toBe(300);
   });
 });
 
@@ -137,9 +161,15 @@ describe("orders", () => {
     expect(found.map(({ id }) => id)).toEqual(["P2"]);
   });
 
-  it("counts every status, including empty ones", () => {
+  it("totals every status, including empty ones", () => {
     const orders = [order({}), order({}), order({ fulfillment: { status: "shipped", shipment } })];
-    expect(countByStatus(orders)).toEqual({ "to-ship": 2, shipped: 1, delivered: 0, returned: 0, all: 3 });
+    expect(totalsByStatus(orders)).toEqual({
+      "to-ship": { count: 2, cents: 2000 },
+      shipped: { count: 1, cents: 1000 },
+      delivered: { count: 0, cents: 0 },
+      returned: { count: 0, cents: 0 },
+      all: { count: 3, cents: 3000 },
+    });
   });
 
   it("calls an order late from the third day, and only while it waits", () => {
@@ -147,15 +177,8 @@ describe("orders", () => {
       order({ placedOn: "2026-12-18" }),
       order({ placedOn: "2026-12-17" }),
       order({ placedOn: "2026-12-10", fulfillment: { status: "shipped", shipment } }),
-      order({ placedOn: "2026-11-20", fulfillment: { status: "returned", shipment } }),
-      order({ placedOn: "2026-11-21", fulfillment: { status: "returned", shipment } }),
     ];
-    expect(summarizeWorkload(orders, "2026-12-20")).toEqual({
-      toShip: { count: 2, cents: 2000 },
-      lateCount: 1,
-      onTheWay: { count: 1, cents: 1000 },
-      returned: { count: 1, cents: 1000 },
-    });
+    expect(orders.map((candidate) => isLate(candidate, "2026-12-20"))).toEqual([false, true, false]);
   });
 
   it("exports quoted CSV", () => {
