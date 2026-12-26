@@ -1,26 +1,11 @@
 "use client";
 
 import {
-  BoxesIcon,
-  CalendarDaysIcon,
   ChartNoAxesCombinedIcon,
-  ClipboardCheckIcon,
   CodeXmlIcon,
-  CogIcon,
-  CreditCardIcon,
-  FileChartColumnIcon,
-  FileTextIcon,
-  MegaphoneIcon,
   MousePointerClickIcon,
   PackageIcon,
-  SettingsIcon,
   SirenIcon,
-  StarIcon,
-  TagIcon,
-  TicketPercentIcon,
-  UsersIcon,
-  UsersRoundIcon,
-  WrenchIcon,
   type LucideIcon,
 } from "lucide-react";
 import Link from "next/link";
@@ -42,8 +27,7 @@ import {
 import { totalsByStatus } from "@/lib/orders";
 import { useOrders } from "./orders-provider";
 
-/** A section without an href is a placeholder that shows how a full admin would be laid out. */
-type Section = { name: string; icon: LucideIcon; href?: string };
+type Section = { name: string; icon: LucideIcon; href: string };
 
 const GROUPS: { label: string; sections: Section[] }[] = [
   {
@@ -51,38 +35,18 @@ const GROUPS: { label: string; sections: Section[] }[] = [
     sections: [
       { name: "Sales", icon: ChartNoAxesCombinedIcon, href: "/" },
       { name: "Orders", icon: PackageIcon, href: "/orders/" },
-      { name: "Products", icon: TagIcon },
-      { name: "Inventory", icon: BoxesIcon },
-      { name: "Customers", icon: UsersIcon },
-      { name: "Discounts", icon: TicketPercentIcon },
     ],
   },
   {
     label: "Website",
     sections: [
       { name: "Analytics", icon: MousePointerClickIcon, href: "/analytics/" },
-      { name: "Campaigns", icon: MegaphoneIcon },
-      { name: "Reviews", icon: StarIcon },
-      { name: "Pages", icon: FileTextIcon },
     ],
   },
   {
     label: "Workshop",
     sections: [
       { name: "Andon monitoring", icon: SirenIcon, href: "/andon/" },
-      { name: "Production plan", icon: CalendarDaysIcon },
-      { name: "Machines", icon: CogIcon },
-      { name: "Quality checks", icon: ClipboardCheckIcon },
-      { name: "Maintenance", icon: WrenchIcon },
-    ],
-  },
-  {
-    label: "Company",
-    sections: [
-      { name: "Reports", icon: FileChartColumnIcon },
-      { name: "Team", icon: UsersRoundIcon },
-      { name: "Billing", icon: CreditCardIcon },
-      { name: "Settings", icon: SettingsIcon },
     ],
   },
 ];
@@ -116,25 +80,18 @@ export function AppSidebar() {
             <SidebarGroupLabel>{label}</SidebarGroupLabel>
             <SidebarMenu>
               {sections.map(({ name, icon: Icon, href }) => {
-                const isCurrent = href !== undefined && withoutSlash(pathname) === withoutSlash(href);
+                const isCurrent = withoutSlash(pathname) === withoutSlash(href);
                 return (
                   <SidebarMenuItem key={name}>
-                    {href ? (
-                      <SidebarMenuButton
-                        isActive={isCurrent}
-                        tooltip={name}
-                        onClick={() => setOpenMobile(false)}
-                        render={<Link href={href} aria-current={isCurrent ? "page" : undefined} />}
-                      >
-                        <Icon />
-                        <span>{name}</span>
-                      </SidebarMenuButton>
-                    ) : (
-                      <SidebarMenuButton disabled>
-                        <Icon />
-                        <span>{name}</span>
-                      </SidebarMenuButton>
-                    )}
+                    <SidebarMenuButton
+                      isActive={isCurrent}
+                      tooltip={name}
+                      onClick={() => setOpenMobile(false)}
+                      render={<Link href={href} aria-current={isCurrent ? "page" : undefined} />}
+                    >
+                      <Icon />
+                      <span>{name}</span>
+                    </SidebarMenuButton>
                     {name === "Orders" && waiting !== undefined && <SidebarMenuBadge>{waiting}</SidebarMenuBadge>}
                   </SidebarMenuItem>
                 );
