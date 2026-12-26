@@ -1,12 +1,27 @@
 "use client";
 
-import { BikeIcon, ChartNoAxesCombinedIcon, PackageIcon } from "lucide-react";
+import {
+  BikeIcon,
+  BoxesIcon,
+  ChartNoAxesCombinedIcon,
+  MegaphoneIcon,
+  PackageIcon,
+  SettingsIcon,
+  StarIcon,
+  TagIcon,
+  TicketPercentIcon,
+  UsersIcon,
+  UsersRoundIcon,
+  type LucideIcon,
+} from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
   Sidebar,
   SidebarContent,
+  SidebarFooter,
   SidebarGroup,
+  SidebarGroupLabel,
   SidebarHeader,
   SidebarMenu,
   SidebarMenuBadge,
@@ -17,10 +32,43 @@ import {
 } from "@/components/ui/sidebar";
 import { useOrders } from "./orders-provider";
 
-const PAGES = [
-  { name: "Sales", href: "/", icon: ChartNoAxesCombinedIcon },
-  { name: "Orders", href: "/orders/", icon: PackageIcon },
+/** A section without an href is a placeholder: this sample only builds Sales and Orders. */
+type Section = { name: string; icon: LucideIcon; href?: string };
+
+const GROUPS: { label: string; sections: Section[] }[] = [
+  {
+    label: "Overview",
+    sections: [
+      { name: "Sales", icon: ChartNoAxesCombinedIcon, href: "/" },
+      { name: "Orders", icon: PackageIcon, href: "/orders/" },
+    ],
+  },
+  {
+    label: "Catalog",
+    sections: [
+      { name: "Products", icon: TagIcon },
+      { name: "Inventory", icon: BoxesIcon },
+    ],
+  },
+  {
+    label: "Growth",
+    sections: [
+      { name: "Customers", icon: UsersIcon },
+      { name: "Reviews", icon: StarIcon },
+      { name: "Campaigns", icon: MegaphoneIcon },
+      { name: "Discounts", icon: TicketPercentIcon },
+    ],
+  },
+  {
+    label: "Shop",
+    sections: [
+      { name: "Team", icon: UsersRoundIcon },
+      { name: "Settings", icon: SettingsIcon },
+    ],
+  },
 ];
+
+const withoutSlash = (path: string) => path.replace(/\/$/, "");
 
 export function AppSidebar() {
   const pathname = usePathname();
@@ -41,31 +89,42 @@ export function AppSidebar() {
           </span>
         </div>
       </SidebarHeader>
-      <SidebarContent>
-        <SidebarGroup>
-          <nav aria-label="Main">
+      <SidebarContent role="navigation" aria-label="Main">
+        {GROUPS.map(({ label, sections }) => (
+          <SidebarGroup key={label} className="py-1">
+            <SidebarGroupLabel>{label}</SidebarGroupLabel>
             <SidebarMenu>
-              {PAGES.map(({ name, href, icon: Icon }) => {
-                const isCurrent = pathname.replace(/\/$/, "") === href.replace(/\/$/, "");
+              {sections.map(({ name, icon: Icon, href }) => {
+                const isCurrent = href !== undefined && withoutSlash(pathname) === withoutSlash(href);
                 return (
                   <SidebarMenuItem key={name}>
-                    <SidebarMenuButton
-                      isActive={isCurrent}
-                      tooltip={name}
-                      onClick={() => setOpenMobile(false)}
-                      render={<Link href={href} aria-current={isCurrent ? "page" : undefined} />}
-                    >
-                      <Icon />
-                      <span>{name}</span>
-                    </SidebarMenuButton>
+                    {href ? (
+                      <SidebarMenuButton
+                        isActive={isCurrent}
+                        tooltip={name}
+                        onClick={() => setOpenMobile(false)}
+                        render={<Link href={href} aria-current={isCurrent ? "page" : undefined} />}
+                      >
+                        <Icon />
+                        <span>{name}</span>
+                      </SidebarMenuButton>
+                    ) : (
+                      <SidebarMenuButton disabled>
+                        <Icon />
+                        <span>{name}</span>
+                      </SidebarMenuButton>
+                    )}
                     {name === "Orders" && waiting !== undefined && <SidebarMenuBadge>{waiting}</SidebarMenuBadge>}
                   </SidebarMenuItem>
                 );
               })}
             </SidebarMenu>
-          </nav>
-        </SidebarGroup>
+          </SidebarGroup>
+        ))}
       </SidebarContent>
+      <SidebarFooter className="p-4 text-xs text-muted-foreground group-data-[collapsible=icon]:hidden">
+        This sample includes Sales and Orders. The other sections are placeholders.
+      </SidebarFooter>
       <SidebarRail />
     </Sidebar>
   );
