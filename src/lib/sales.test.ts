@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Order } from "./orders";
-import { filterOrders, orderTotal, shipOrder } from "./orders";
+import { countByStatus, filterOrders, orderTotal, shipOrder, summarizeWorkload } from "./orders";
+import { ordersToCsv } from "./orders-csv";
 import { createSampleOrders, TODAY } from "./sample-orders";
 import { averageOrder, changeRatio, summarizeSales } from "./sales";
 
@@ -125,6 +126,44 @@ describe("orders", () => {
       order({ id: "P2", city: "Berlin" }),
       order({ id: "P3", fulfillment: { status: "shipped", shipment } }),
     ];
-    expect(filterOrders(orders, { status: "to-ship", search: " lyon " }).map(({ id }) => id)).toEqual(["P1"]);
+    expect(filterOrders(orders, { status: "to-ship", channel: "all", search: " lyon " }).map(({ id }) => id)).toEqual([
+      "P1",
+    ]);
+  });
+
+  it("filters by channel", () => {
+    const orders = [order({ id: "P1" }), order({ id: "P2", channel: "Marketplace" })];
+    const found = filterOrders(orders, { status: "all", channel: "Marketplace", search: "" });
+    expect(found.map(({ id }) => id)).toEqual(["P2"]);
+  });
+
+  it("counts every status, including empty ones", () => {
+    const orders = [order({}), order({}), order({ fulfillment: { status: "shipped", shipment } })];
+    expect(countByStatus(orders)).toEqual({ "to-ship": 2, shipped: 1, delivered: 0, returned: 0, all: 3 });
+  });
+
+  it("calls an order late from the third day, and only while it waits", () => {
+    const orders = [
+      order({ placedOn: "2026-12-18" }),
+      order({ placedOn: "2026-12-17" }),
+      order({ placedOn: "2026-12-10", fulfillment: { status: "shipped", shipment } }),
+      order({ placedOn: "2026-11-20", fulfillment: { status: "returned", shipment } }),
+      order({ placedOn: "2026-11-21", fulfillment: { status: "returned", shipment } }),
+    ];
+    expect(summarizeWorkload(orders, "2026-12-20")).toEqual({
+      toShip: { count: 2, cents: 2000 },
+      lateCount: 1,
+      onTheWay: { count: 1, cents: 1000 },
+      returned: { count: 1, cents: 1000 },
+    });
+  });
+
+  it("exports quoted CSV", () => {
+    const csv = ordersToCsv([
+      order({ customer: 'Maya "M" Marsh', lines: [{ product: "Pannier, 22 L", quantity: 2, unitCents: 950 }] }),
+    ]);
+    expect(csv.split("\r\n")[1]).toBe(
+      '"P1","2026-12-20","Maya ""M"" Marsh","Lyon","Web shop","2 x Pannier, 22 L","To ship","","","19.00"',
+    );
   });
 });

@@ -4,6 +4,7 @@ import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "
 import { Table, TableBody, TableCell, TableFooter, TableRow } from "@/components/ui/table";
 import { formatDay, formatMoney } from "@/lib/format";
 import { orderTotal, type Order, type Shipment } from "@/lib/orders";
+import { OrderSteps } from "./order-steps";
 import { ShipmentForm } from "./shipment-form";
 import { StatusBadge } from "./status-badge";
 
@@ -27,6 +28,7 @@ export function OrderSheet({ order, onClose, onShip }: OrderSheetProps) {
             </SheetDescription>
           </SheetHeader>
           <div className="grid gap-6 px-4 pb-6">
+            <OrderSteps status={order.fulfillment.status} />
             <dl>
               <dt className="text-muted-foreground">Customer</dt>
               <dd className="font-medium">

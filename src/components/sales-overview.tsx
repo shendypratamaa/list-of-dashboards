@@ -57,7 +57,7 @@ function SalesContent({ orders, filter }: { orders: Order[]; filter: SalesFilter
   const comparison = `vs the ${filter.period} days before`;
 
   return (
-    <div className="grid animate-in gap-4 duration-300 fade-in-0">
+    <div className="grid animate-in grid-cols-1 gap-4 duration-300 fade-in-0">
       <div className="grid grid-cols-2 gap-4 xl:grid-cols-4">
         <StatCard
           label="Sales"

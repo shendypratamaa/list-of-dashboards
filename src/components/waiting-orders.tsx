@@ -4,7 +4,7 @@ import { buttonVariants } from "@/components/ui/button";
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { daysBetween } from "@/lib/dates";
 import { formatMoney, plural } from "@/lib/format";
-import { orderTotal, type Order } from "@/lib/orders";
+import { isLate, orderTotal, type Order } from "@/lib/orders";
 import { TODAY } from "@/lib/sample-orders";
 
 const SHOWN = 8;
@@ -38,7 +38,7 @@ export function WaitingOrders({ orders }: { orders: Order[] }) {
                     {order.id}, {order.city}
                   </span>
                 </span>
-                <Badge variant={days >= 3 ? "destructive" : "secondary"} className="ml-auto">
+                <Badge variant={isLate(order, TODAY) ? "destructive" : "secondary"} className="ml-auto">
                   {days === 0 ? "Today" : `Waiting ${plural(days, "day")}`}
                 </Badge>
                 <span className="w-14 text-right font-medium tabular-nums">{formatMoney(orderTotal(order))}</span>

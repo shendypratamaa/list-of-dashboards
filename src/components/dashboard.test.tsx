@@ -74,9 +74,22 @@ describe("orders page", () => {
     expect(screen.queryByRole("button", { name })).not.toBeInTheDocument();
   });
 
+  it("switches tabs and keeps the counts in step with the channel", async () => {
+    const user = renderPage(<OrdersView />);
+    const all = await screen.findByRole("tab", { name: /^All/ }, LOADED);
+    const before = all.textContent;
+    await choose(user, "Sales channel", "Bike shops");
+    expect(all.textContent).not.toBe(before);
+
+    await user.click(screen.getByRole("tab", { name: /^Returned/ }));
+    const rows = screen.getAllByRole("row").slice(1);
+    expect(rows.length).toBeGreaterThan(0);
+    for (const row of rows) expect(row).toHaveTextContent(/Bike shops.*Returned/);
+  });
+
   it("says what to do when nothing matches", async () => {
     const user = renderPage(<OrdersView />);
-    await user.type(screen.getByRole("searchbox"), "zzzz");
+    await user.type(await screen.findByRole("searchbox", {}, LOADED), "zzzz");
     expect(await screen.findByText(/No orders match/, {}, LOADED)).toBeInTheDocument();
   });
 });
