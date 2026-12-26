@@ -12,10 +12,13 @@ import {
   useTable,
 } from "@tanstack/react-table";
 import { ArrowDownIcon, ArrowUpIcon, ChevronLeftIcon, ChevronRightIcon, ChevronsUpDownIcon } from "lucide-react";
+import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { daysBetween } from "@/lib/dates";
 import { formatDay, formatMoney, plural } from "@/lib/format";
-import { orderTotal, type Order } from "@/lib/orders";
+import { isLate, orderTotal, type Order } from "@/lib/orders";
+import { TODAY } from "@/lib/sample-orders";
 import { cn } from "@/lib/utils";
 import { StatusBadge } from "./status-badge";
 
@@ -30,10 +33,14 @@ const features = tableFeatures({
 const helper = createColumnHelper<typeof features, Order>();
 const columns = helper.columns([
   helper.accessor("id", { header: "Order" }),
-  helper.accessor("placedOn", { header: "Date", cell: (cell) => formatDay(cell.getValue()) }),
-  helper.accessor("customer", { header: "Customer" }),
-  helper.accessor("city", { header: "City" }),
+  helper.accessor("customer", { header: "Customer", cell: (cell) => <CustomerCell order={cell.row.original} /> }),
+  helper.accessor((order) => order.lines[0].product, {
+    id: "items",
+    header: "Items",
+    cell: (cell) => <ItemsCell order={cell.row.original} />,
+  }),
   helper.accessor("channel", { header: "Channel" }),
+  helper.accessor("placedOn", { header: "Date", cell: (cell) => <DateCell order={cell.row.original} /> }),
   helper.accessor((order) => order.fulfillment.status, {
     id: "status",
     header: "Status",
@@ -43,26 +50,30 @@ const columns = helper.columns([
 ]);
 
 export const COLUMN_CLASSES: Record<string, string> = {
-  customer: "max-w-32 truncate sm:max-w-none",
-  city: "hidden lg:table-cell",
-  channel: "hidden md:table-cell",
-  status: "hidden sm:table-cell",
-  total: "text-right tabular-nums",
+  items: "hidden xl:table-cell",
+  channel: "hidden xl:table-cell",
+  status: "hidden lg:table-cell",
+  total: "text-right font-medium tabular-nums",
 };
 
 const SORT_ICONS = { asc: ArrowUpIcon, desc: ArrowDownIcon, none: ChevronsUpDownIcon };
 const ARIA_SORT = { asc: "ascending", desc: "descending", none: "none" } as const;
 
-export const PAGE_SIZE = 12;
+export const PAGE_SIZE = 10;
 
-export function OrdersTable({ orders, onOpen }: { orders: Order[]; onOpen: (id: string) => void }) {
+type OrdersTableProps = { orders: Order[]; newestFirst: boolean; onOpen: (id: string) => void };
+
+export function OrdersTable({ orders, newestFirst, onOpen }: OrdersTableProps) {
   const table = useTable({
     features,
     columns,
     data: orders,
     getRowId: (order) => order.id,
     enableSortingRemoval: false,
-    initialState: { sorting: [{ id: "placedOn", desc: false }], pagination: { pageIndex: 0, pageSize: PAGE_SIZE } },
+    initialState: {
+      sorting: [{ id: "placedOn", desc: newestFirst }],
+      pagination: { pageIndex: 0, pageSize: PAGE_SIZE },
+    },
   });
 
   if (orders.length === 0) {
@@ -74,7 +85,7 @@ export function OrdersTable({ orders, onOpen }: { orders: Order[]; onOpen: (id: 
   }
 
   return (
-    <div className="grid animate-in gap-4 duration-300 fade-in-0">
+    <div className="grid animate-in grid-cols-1 gap-4 duration-300 fade-in-0">
       <div className="overflow-hidden rounded-lg border">
         <Table>
           <TableHeader className="bg-muted/50">
@@ -107,17 +118,11 @@ export function OrdersTable({ orders, onOpen }: { orders: Order[]; onOpen: (id: 
           </TableHeader>
           <TableBody>
             {table.getRowModel().rows.map((row) => (
-              <TableRow key={row.id}>
+              <TableRow key={row.id} onClick={() => onOpen(row.id)} className="cursor-pointer">
                 {row.getAllCells().map((cell) => (
                   <TableCell key={cell.id} className={cn("sm:px-4", COLUMN_CLASSES[cell.column.id])}>
                     {cell.column.id === "id" ? (
-                      <Button
-                        variant="link"
-                        size="sm"
-                        aria-label={`Open order ${row.id}`}
-                        onClick={() => onOpen(row.id)}
-                        className="px-0 underline"
-                      >
+                      <Button variant="link" size="sm" aria-label={`Open order ${row.id}`} className="px-0 underline">
                         <table.FlexRender cell={cell} />
                       </Button>
                     ) : (
@@ -133,7 +138,8 @@ export function OrdersTable({ orders, onOpen }: { orders: Order[]; onOpen: (id: 
 
       <div className="flex items-center justify-between gap-4 text-sm text-muted-foreground">
         <p>
-          {plural(orders.length, "order")}, page {table.state.pagination.pageIndex + 1} of {table.getPageCount()}
+          {orders.length.toLocaleString("en-US")} {orders.length === 1 ? "order" : "orders"}, page{" "}
+          {table.state.pagination.pageIndex + 1} of {table.getPageCount()}
         </p>
         <div className="flex gap-2">
           <Button
@@ -152,5 +158,58 @@ export function OrdersTable({ orders, onOpen }: { orders: Order[]; onOpen: (id: 
         </div>
       </div>
     </div>
+  );
+}
+
+function CustomerCell({ order }: { order: Order }) {
+  const initials = order.customer
+    .replace(/^The /, "")
+    .split(" ")
+    .slice(0, 2)
+    .map((word) => word[0])
+    .join("");
+
+  return (
+    <span className="flex items-center gap-3">
+      <Avatar aria-hidden className="hidden sm:flex">
+        <AvatarFallback className="text-xs">{initials}</AvatarFallback>
+      </Avatar>
+      <span className="grid min-w-0">
+        <span className="truncate font-medium">{order.customer}</span>
+        <span className="text-xs text-muted-foreground">{order.city}</span>
+      </span>
+    </span>
+  );
+}
+
+function ItemsCell({ order }: { order: Order }) {
+  const [first] = order.lines;
+  const units = order.lines.reduce((sum, line) => sum + line.quantity, 0);
+  const others = units - first.quantity;
+
+  return (
+    <span className="grid">
+      <span>
+        {first.quantity} × {first.product}
+      </span>
+      {others > 0 && <span className="text-xs text-muted-foreground">and {plural(others, "more item")}</span>}
+    </span>
+  );
+}
+
+function DateCell({ order }: { order: Order }) {
+  const days = daysBetween(order.placedOn, TODAY);
+
+  return (
+    <span className="grid">
+      <span>{formatDay(order.placedOn)}</span>
+      {order.fulfillment.status === "to-ship" && (
+        <span
+          className={cn("text-xs", isLate(order, TODAY) ? "font-medium text-destructive" : "text-muted-foreground")}
+        >
+          {days === 0 ? "Today" : `${plural(days, "day")} ago`}
+        </span>
+      )}
+    </span>
   );
 }

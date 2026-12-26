@@ -1,5 +1,6 @@
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
+import { StatCardSkeleton } from "./stat-card";
 import { TextSkeleton } from "./text-skeleton";
 
 const STATS = [
@@ -20,17 +21,7 @@ export function SalesSkeleton() {
       </span>
       <div className="grid grid-cols-2 gap-4 xl:grid-cols-4">
         {STATS.map(({ label, value, note }) => (
-          <Card key={label}>
-            <CardHeader>
-              <CardDescription>{label}</CardDescription>
-              <CardTitle className="text-2xl font-semibold tracking-tight lg:text-3xl">
-                <TextSkeleton>{value}</TextSkeleton>
-              </CardTitle>
-            </CardHeader>
-            <CardContent>
-              <TextSkeleton>{note}</TextSkeleton>
-            </CardContent>
-          </Card>
+          <StatCardSkeleton key={label} label={label} value={value} note={note} />
         ))}
       </div>
 
