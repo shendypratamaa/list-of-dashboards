@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, type ReactNode } from "react";
-import { Area, AreaChart, CartesianGrid, XAxis, YAxis } from "recharts";
+import { Bar, CartesianGrid, ComposedChart, Line, XAxis, YAxis } from "recharts";
 import { Card, CardContent, CardDescription, CardTitle } from "@/components/ui/card";
 import { ChartContainer, ChartTooltip, ChartTooltipContent, type ChartConfig } from "@/components/ui/chart";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -68,7 +68,7 @@ export function VisitorsChart({ summary, filter: { period, device } }: VisitorsC
           </TabsList>
         </div>
         <TabsContent value="chart">
-          <MetricAreas metric={metric} points={summary.points} devices={devices} />
+          <MetricPlot metric={metric} points={summary.points} devices={devices} />
         </TabsContent>
         <TabsContent value="table" className="h-(--chart-height) overflow-y-auto">
           <MetricTable metric={metric} points={summary.points} devices={devices} />
@@ -139,7 +139,8 @@ const chartConfig = {
 
 type MetricViewProps = { metric: VisitMetric; points: VisitPoint[]; devices: Device[] };
 
-function MetricAreas({ metric, points, devices }: MetricViewProps) {
+/** Counts are stacked bars, so each bar is the total of its day. Rates and averages are one line per device. */
+function MetricPlot({ metric, points, devices }: MetricViewProps) {
   const { read, format, canStack } = VISIT_METRIC_DEFINITIONS[metric];
   const data = points.map(({ day, byDevice }) => ({
     day,
@@ -153,15 +154,7 @@ function MetricAreas({ metric, points, devices }: MetricViewProps) {
       className="aspect-auto h-(--chart-height) w-full"
       initialDimension={{ width: 1200, height: 300 }}
     >
-      <AreaChart data={data} margin={{ left: 0, right: 12, top: 8 }} accessibilityLayer>
-        <defs>
-          {devices.map((name) => (
-            <linearGradient key={name} id={`fill-${name}`} x1="0" y1="0" x2="0" y2="1">
-              <stop offset="5%" stopColor={`var(--color-${name})`} stopOpacity={canStack ? 0.8 : 0.25} />
-              <stop offset="95%" stopColor={`var(--color-${name})`} stopOpacity={canStack ? 0.1 : 0} />
-            </linearGradient>
-          ))}
-        </defs>
+      <ComposedChart data={data} margin={{ left: 0, right: 12, top: 8 }} accessibilityLayer>
         <CartesianGrid vertical={false} />
         <XAxis
           dataKey="day"
@@ -178,7 +171,14 @@ function MetricAreas({ metric, points, devices }: MetricViewProps) {
               className="min-w-40"
               labelFormatter={(_, payload) => {
                 const point: { day: string } | undefined = payload[0]?.payload;
-                return point && formatDay(point.day);
+                if (!point) return null;
+                const total = payload.reduce((sum, { value }) => sum + Number(value), 0);
+                return (
+                  <span className="flex justify-between gap-4">
+                    {formatDay(point.day)}
+                    {canStack && devices.length > 1 && <span className="tabular-nums">{format(total)}</span>}
+                  </span>
+                );
               }}
               formatter={(value, name) => (
                 <span className="flex w-full items-center gap-2">
@@ -194,19 +194,30 @@ function MetricAreas({ metric, points, devices }: MetricViewProps) {
             />
           }
         />
-        {devices.map((name) => (
-          <Area
-            key={name}
-            dataKey={name}
-            type="monotone"
-            stackId={canStack ? "devices" : name}
-            stroke={`var(--color-${name})`}
-            strokeWidth={2}
-            fill={`url(#fill-${name})`}
-            animationDuration={500}
-          />
-        ))}
-      </AreaChart>
+        {devices.map((name, index) =>
+          canStack ? (
+            <Bar
+              key={name}
+              dataKey={name}
+              stackId="devices"
+              fill={`var(--color-${name})`}
+              radius={index === devices.length - 1 ? [3, 3, 0, 0] : 0}
+              maxBarSize={48}
+              animationDuration={500}
+            />
+          ) : (
+            <Line
+              key={name}
+              dataKey={name}
+              type="monotone"
+              stroke={`var(--color-${name})`}
+              strokeWidth={2}
+              dot={false}
+              animationDuration={500}
+            />
+          ),
+        )}
+      </ComposedChart>
     </ChartContainer>
   );
 }
