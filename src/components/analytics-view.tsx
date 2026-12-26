@@ -1,5 +1,21 @@
 "use client";
 
+import {
+  CameraIcon,
+  HeadphonesIcon,
+  HouseIcon,
+  LaptopIcon,
+  LinkIcon,
+  MessageCircleIcon,
+  MusicIcon,
+  PlayIcon,
+  RefreshCwIcon,
+  SearchIcon,
+  SmartphoneIcon,
+  TagIcon,
+  TruckIcon,
+  type LucideIcon,
+} from "lucide-react";
 import { Suspense, useMemo, type ReactNode } from "react";
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -21,7 +37,7 @@ import { PERIOD_OPTIONS } from "@/lib/sales";
 import { TODAY } from "@/lib/sample-orders";
 import { analyticsUrlFilter } from "@/lib/url-filter";
 import { AnalyticsGreeting, AnalyticsGreetingSkeleton } from "./analytics-greeting";
-import { BarList } from "./bar-list";
+import { BarList, BarListSkeleton, type BarListRow } from "./bar-list";
 import { BusiestDays, WEEKDAY_TITLES } from "./busiest-days";
 import { FilterSelect } from "./filter-select";
 import { LoadError } from "./load-error";
@@ -115,13 +131,49 @@ function TwoBlocks({ children }: { children: ReactNode }) {
   return <div className="grid grid-cols-1 gap-4 @5xl/main:grid-cols-2">{children}</div>;
 }
 
-const listRows = (ranked: Ranked[], total: number) =>
-  ranked.slice(0, ROWS).map(({ name, count }) => ({
+/** The website reports addresses. These are the titles that visitors see. */
+const PAGE_DETAILS: Record<string, { title: string; icon: LucideIcon }> = {
+  "/": { title: "Home", icon: HouseIcon },
+  "/iphone/iphone-17": { title: "iPhone 17", icon: SmartphoneIcon },
+  "/mac/macbook-air": { title: "MacBook Air", icon: LaptopIcon },
+  "/guides/trade-in": { title: "Trade-in guide", icon: RefreshCwIcon },
+  "/airpods/airpods-pro": { title: "AirPods Pro", icon: HeadphonesIcon },
+  "/promo": { title: "Promotions", icon: TagIcon },
+  "/shipping": { title: "Shipping", icon: TruckIcon },
+};
+
+const SOURCE_ICONS: Record<string, LucideIcon> = {
+  "Google search": SearchIcon,
+  Instagram: CameraIcon,
+  Direct: LinkIcon,
+  TikTok: MusicIcon,
+  WhatsApp: MessageCircleIcon,
+  YouTube: PlayIcon,
+};
+
+/** Numbers the rows. A list with something better to show replaces the mark. */
+const listRows = (ranked: Ranked[], total: number): BarListRow[] =>
+  ranked.slice(0, ROWS).map(({ name, count }, index) => ({
     name,
+    mark: index + 1,
     value: formatCount(count),
-    detail: formatPercent(count / total),
+    share: formatPercent(count / total),
     amount: count,
   }));
+
+function pageRows({ pages, current }: AnalyticsSummary): BarListRow[] {
+  return listRows(pages, current.views).map((row) => {
+    const details = PAGE_DETAILS[row.name];
+    return details ? { ...row, name: details.title, note: row.name, mark: <details.icon /> } : row;
+  });
+}
+
+function sourceRows({ sources, current }: AnalyticsSummary): BarListRow[] {
+  return listRows(sources, current.visitors).map((row) => {
+    const Icon = SOURCE_ICONS[row.name];
+    return Icon ? { ...row, mark: <Icon /> } : row;
+  });
+}
 
 function TopPages({ summary }: { summary: AnalyticsSummary }) {
   return (
@@ -131,7 +183,7 @@ function TopPages({ summary }: { summary: AnalyticsSummary }) {
         <CardDescription>{PAGE_TITLES.description}</CardDescription>
       </CardHeader>
       <CardContent>
-        <BarList label={PAGE_TITLES.title} rows={listRows(summary.pages, summary.current.views)} />
+        <BarList label={PAGE_TITLES.title} rows={pageRows(summary)} />
       </CardContent>
     </Card>
   );
@@ -157,7 +209,7 @@ function Audience({ summary }: { summary: AnalyticsSummary }) {
         </CardHeader>
         <CardContent>
           <TabsContent value="sources">
-            <BarList label="Sources" rows={listRows(summary.sources, summary.current.visitors)} />
+            <BarList label="Sources" rows={sourceRows(summary)} />
           </TabsContent>
           <TabsContent value="cities">
             <BarList label="Cities" rows={listRows(summary.cities, summary.current.visitors)} />
@@ -181,8 +233,17 @@ function AnalyticsSkeleton() {
         <RankedBarsSkeleton {...WEEKDAY_TITLES} count={FUNNEL_STEPS.length} />
       </ThreeBlocks>
       <TwoBlocks>
-        <RankedBarsSkeleton {...PAGE_TITLES} count={ROWS} />
-        <RankedBarsSkeleton {...AUDIENCE_TITLES} count={ROWS} />
+        {[PAGE_TITLES, AUDIENCE_TITLES].map(({ title, description }) => (
+          <Card key={title}>
+            <CardHeader>
+              <CardTitle>{title}</CardTitle>
+              <CardDescription>{description}</CardDescription>
+            </CardHeader>
+            <CardContent>
+              <BarListSkeleton count={ROWS} />
+            </CardContent>
+          </Card>
+        ))}
       </TwoBlocks>
     </>
   );
