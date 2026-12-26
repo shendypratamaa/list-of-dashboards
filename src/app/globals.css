@@ -93,6 +93,7 @@
   --chart-4: oklch(0.371 0 0);
   --chart-5: oklch(0.269 0 0);
   --radius: 0.625rem;
+  --chart-height: 18.75rem;
   --skeleton-shine: oklch(1 0 0 / 85%);
   --sidebar: oklch(0.985 0 0);
   --sidebar-foreground: oklch(0.145 0 0);
@@ -139,6 +140,20 @@
   --sidebar-ring: oklch(0.556 0 0);
 }
 
+@media (prefers-reduced-motion: reduce) {
+  .animate-in,
+  .\*\:animate-in > * {
+    animation: none !important;
+  }
+}
+
+/* Tall monitors have room for a taller chart. */
+@media (min-height: 68rem) {
+  :root {
+    --chart-height: 24rem;
+  }
+}
+
 @layer base {
   * {
     @apply border-border outline-ring/50;
@@ -152,11 +167,5 @@
   }
   html.dark {
     color-scheme: dark;
-  }
-  /* shadcn sizes use rem, so this scales everything together on very wide screens. */
-  @media (min-width: 2200px) {
-    html {
-      font-size: 112.5%;
-    }
   }
 }

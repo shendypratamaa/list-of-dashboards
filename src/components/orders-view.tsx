@@ -1,13 +1,15 @@
 "use client";
 
-import { Tabs as TabsPrimitive } from "@base-ui/react/tabs";
 import { CircleCheckIcon, SearchIcon } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { Badge } from "@/components/ui/badge";
-import { Card } from "@/components/ui/card";
+import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { Skeleton } from "@/components/ui/skeleton";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { useMediaQuery } from "@/hooks/use-media-query";
 import { useUrlFilter } from "@/hooks/use-url-filter";
-import { formatMoney } from "@/lib/format";
+import { formatCount, formatMoneyShort } from "@/lib/format";
 import {
   CHANNELS,
   filterOrders,
@@ -18,22 +20,27 @@ import {
   type OrderFilter,
   type Shipment,
 } from "@/lib/orders";
-import { rankCities, rankProducts } from "@/lib/sales";
+import { rankProducts } from "@/lib/sales";
 import { TODAY } from "@/lib/sample-orders";
 import { orderUrlFilter } from "@/lib/url-filter";
 import { ExportButton } from "./export-button";
 import { FilterSelect } from "./filter-select";
 import { LoadError } from "./load-error";
-import { OrderSheet } from "./order-sheet";
-import { MetricStrip } from "./metric-strip";
+import { OrderPanel, OrderSheet } from "./order-details";
 import { useOrders } from "./orders-provider";
-import { PageBody, RailLayout } from "./page-layout";
-import { RankedBars } from "./ranked-bars";
-import { OrdersSkeleton, RAIL_ROWS } from "./orders-skeleton";
 import { OrdersTable } from "./orders-table";
 import { PageHeader } from "./page-header";
+import { PageBody } from "./page-layout";
+import { RankedBars, RankedBarsSkeleton } from "./ranked-bars";
+import { TextSkeleton } from "./text-skeleton";
 
-const STATUSES: OrderFilter["status"][] = ["to-ship", "shipped", "delivered", "returned", "all"];
+const STATUS_TABS: { value: OrderFilter["status"]; label: string }[] = [
+  { value: "to-ship", label: STATUS_LABELS["to-ship"] },
+  { value: "shipped", label: STATUS_LABELS.shipped },
+  { value: "delivered", label: STATUS_LABELS.delivered },
+  { value: "returned", label: STATUS_LABELS.returned },
+  { value: "all", label: "All" },
+];
 
 const CHANNEL_OPTIONS: { value: OrderFilter["channel"]; label: string }[] = [
   { value: "all", label: "All channels" },
@@ -49,7 +56,7 @@ export function OrdersView() {
       <PageBody>
         {state.status === "loading" && <OrdersSkeleton />}
         {state.status === "failed" && <LoadError onRetry={retry} />}
-        {state.status === "ready" && <OrdersContent orders={state.orders} ship={ship} />}
+        {state.status === "ready" && <OrdersContent orders={state.data} ship={ship} />}
       </PageBody>
     </>
   );
@@ -61,25 +68,50 @@ function OrdersContent({ orders, ship }: OrdersContentProps) {
   const [filter, setFilter] = useUrlFilter(orderUrlFilter);
   const [openId, setOpenId] = useState<string | null>(null);
   const [notice, setNotice] = useState("");
+  const hasRoomForPanel = useMediaQuery("(min-width: 1400px)");
+  const newestFirst = filter.status !== "to-ship";
 
-  const { visible, metrics } = useMemo(() => {
+  const { visible, totals } = useMemo(() => {
     const matching = filterOrders(orders, { ...filter, status: "all" });
-    return { visible: filterOrders(matching, filter), metrics: statusMetrics(matching) };
+    return { visible: filterOrders(matching, filter), totals: totalsByStatus(matching) };
   }, [orders, filter]);
 
-  return (
-    <RailLayout rail={<OrdersRail orders={visible} status={filter.status} />}>
-      <TabsPrimitive.Root
-        value={filter.status}
-        onValueChange={(status: OrderFilter["status"]) => setFilter({ ...filter, status })}
-      >
-        <Card className="py-0">
-          <MetricStrip label="Status" metrics={metrics} />
-        </Card>
-      </TabsPrimitive.Root>
+  const late = orders.filter((order) => isLate(order, TODAY)).length;
+  const selected = visible.find((order) => order.id === openId) ?? firstInList(visible, newestFirst);
 
-      <Card className="flex-1 gap-0 py-0">
-        <div className="flex flex-wrap items-center gap-2 border-b p-4">
+  const shipAndConfirm = (id: string, shipment: Shipment) => {
+    ship(id, shipment);
+    setNotice(`Order ${id} marked as shipped with ${shipment.carrier}.`);
+    setOpenId(null);
+  };
+
+  const list = (
+    <Card className="min-w-0 gap-0 pb-0">
+      <CardHeader className="pb-4">
+        <CardTitle>Customer orders</CardTitle>
+        <CardDescription>
+          {totalsByStatus(orders)["to-ship"].count} to ship, {late} of them late
+        </CardDescription>
+        <CardAction>
+          <ExportButton orders={visible} />
+        </CardAction>
+      </CardHeader>
+      <div className="flex flex-col gap-4 border-b px-4 pb-4">
+        <Tabs value={filter.status} onValueChange={(status) => setFilter({ ...filter, status })}>
+          <div className="-mx-4 overflow-x-auto px-4">
+            <TabsList aria-label="Status">
+              {STATUS_TABS.map(({ value, label }) => (
+                <TabsTrigger key={value} value={value} className="px-2.5">
+                  {label}
+                  <Badge variant="secondary" className="px-1.5 tabular-nums">
+                    {formatCount(totals[value].count)}
+                  </Badge>
+                </TabsTrigger>
+              ))}
+            </TabsList>
+          </div>
+        </Tabs>
+        <div className="flex flex-wrap items-center gap-2">
           <div className="relative w-full sm:w-auto sm:max-w-72 sm:flex-1">
             <SearchIcon
               aria-hidden
@@ -100,32 +132,66 @@ function OrdersContent({ orders, ship }: OrdersContentProps) {
             options={CHANNEL_OPTIONS}
             onChange={(channel) => setFilter({ ...filter, channel })}
           />
-          <div className="ml-auto">
-            <ExportButton orders={visible} />
-          </div>
         </div>
-        <p role="status" className="flex items-center gap-1.5 text-sm not-empty:border-b not-empty:px-4 not-empty:py-3">
-          {notice && (
-            <>
-              <CircleCheckIcon aria-hidden className="size-4 text-emerald-600 dark:text-emerald-400" />
-              {notice}
-            </>
-          )}
-        </p>
-        {/* The key gives each tab its own first page and its own useful sort order. */}
-        <OrdersTable key={filter.status} orders={visible} newestFirst={filter.status !== "to-ship"} onOpen={setOpenId} />
-      </Card>
-
-      <OrderSheet
-        order={orders.find((order) => order.id === openId)}
-        onClose={() => setOpenId(null)}
-        onShip={(id, shipment) => {
-          ship(id, shipment);
-          setNotice(`Order ${id} marked as shipped with ${shipment.carrier}.`);
-          setOpenId(null);
-        }}
+      </div>
+      <p role="status" className="flex items-center gap-1.5 text-sm not-empty:border-b not-empty:px-4 not-empty:py-3">
+        {notice && (
+          <>
+            <CircleCheckIcon aria-hidden className="size-4 text-emerald-600 dark:text-emerald-400" />
+            {notice}
+          </>
+        )}
+      </p>
+      {/* The key gives each tab its own first page and its own useful sort order. */}
+      <OrdersTable
+        key={filter.status}
+        orders={visible}
+        newestFirst={newestFirst}
+        selectedId={hasRoomForPanel ? selected?.id : undefined}
+        onOpen={setOpenId}
       />
-    </RailLayout>
+    </Card>
+  );
+
+  if (!hasRoomForPanel) {
+    return (
+      <>
+        {list}
+        <ProductTotals orders={visible} status={filter.status} />
+        <OrderSheet
+          order={orders.find((order) => order.id === openId)}
+          onClose={() => setOpenId(null)}
+          onShip={shipAndConfirm}
+        />
+      </>
+    );
+  }
+
+  return (
+    <ListAndPanel
+      list={list}
+      panel={
+        <>
+          {selected && <OrderPanel order={selected} onShip={shipAndConfirm} />}
+          <ProductTotals orders={visible} status={filter.status} />
+        </>
+      }
+    />
+  );
+}
+
+/** Matches the first row of the table, so the panel is never empty while the list has orders. */
+function firstInList(orders: Order[], newestFirst: boolean): Order | undefined {
+  const newestDay = orders.at(-1)?.placedOn;
+  return newestFirst ? orders.find((order) => order.placedOn === newestDay) : orders[0];
+}
+
+function ListAndPanel({ list, panel }: { list: ReactNode; panel: ReactNode }) {
+  return (
+    <div className="grid grid-cols-1 gap-4 min-[1400px]:grid-cols-[minmax(0,1fr)_24rem]">
+      {list}
+      <div className="flex flex-col gap-4">{panel}</div>
+    </div>
   );
 }
 
@@ -137,51 +203,55 @@ const PRODUCT_TITLES: Record<OrderFilter["status"], string> = {
   all: "Products ordered",
 };
 
-function OrdersRail({ orders, status }: { orders: Order[]; status: OrderFilter["status"] }) {
-  const { products, cities } = useMemo(
-    () => ({
-      products: rankProducts(orders).sort((a, b) => b.units - a.units),
-      cities: rankCities(orders).sort((a, b) => b.orderCount - a.orderCount),
-    }),
-    [orders],
-  );
+const PRODUCT_ROWS = 8;
+const PRODUCTS_DESCRIPTION = "Units in the orders shown";
+
+function ProductTotals({ orders, status }: { orders: Order[]; status: OrderFilter["status"] }) {
+  const products = useMemo(() => rankProducts(orders).sort((a, b) => b.units - a.units), [orders]);
 
   return (
-    <>
-      <RankedBars
-        title={PRODUCT_TITLES[status]}
-        description="Units in the orders shown"
-        className="flex-1"
-        rows={products.slice(0, RAIL_ROWS).map(({ product, units, cents }) => ({
-          name: product,
-          detail: formatMoney(cents),
-          value: units.toLocaleString("en-US"),
-          amount: units,
-        }))}
-      />
-      <RankedBars
-        title="Cities"
-        description="Orders per city"
-        className="flex-1"
-        rows={cities.slice(0, RAIL_ROWS).map(({ city, orderCount, cents }) => ({
-          name: city,
-          detail: formatMoney(cents),
-          value: orderCount.toLocaleString("en-US"),
-          amount: orderCount,
-        }))}
-      />
-    </>
+    <RankedBars
+      title={PRODUCT_TITLES[status]}
+      description={PRODUCTS_DESCRIPTION}
+      rows={products.slice(0, PRODUCT_ROWS).map(({ product, units, amount }) => ({
+        name: product,
+        detail: formatMoneyShort(amount),
+        value: formatCount(units),
+        amount: units,
+      }))}
+    />
   );
 }
 
-function statusMetrics(orders: Order[]) {
-  const totals = totalsByStatus(orders);
-  const lateCount = orders.filter((order) => isLate(order, TODAY)).length;
-  return STATUSES.map((value) => ({
-    value,
-    label: value === "all" ? "All" : STATUS_LABELS[value],
-    number: totals[value].count.toLocaleString("en-US"),
-    badge: value === "to-ship" && lateCount > 0 && <Badge variant="destructive">{lateCount} late</Badge>,
-    note: `${formatMoney(totals[value].cents)} in orders`,
-  }));
+function OrdersSkeleton() {
+  return (
+    <>
+      <span role="status" className="sr-only">
+        Loading orders
+      </span>
+      <ListAndPanel
+        list={
+          <Card>
+            <CardHeader>
+              <CardTitle>Customer orders</CardTitle>
+              <CardDescription>
+                <TextSkeleton>41 to ship, 6 of them late</TextSkeleton>
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="grid gap-4">
+              <Skeleton className="h-8 w-120 max-w-full" />
+              <Skeleton className="h-8 w-96 max-w-full" />
+              <Skeleton className="h-190" />
+            </CardContent>
+          </Card>
+        }
+        panel={
+          <>
+            <Skeleton className="h-120 rounded-xl max-[1400px]:hidden" />
+            <RankedBarsSkeleton title="Products" description={PRODUCTS_DESCRIPTION} count={PRODUCT_ROWS} />
+          </>
+        }
+      />
+    </>
+  );
 }

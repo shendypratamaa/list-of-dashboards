@@ -1,19 +1,19 @@
 import type { ReactNode } from "react";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { TextSkeleton } from "./text-skeleton";
 
 type RankedRow = { name: string; detail: string; value: string; amount: number };
 
-type RankedBarsProps = { title: string; description: string; rows: RankedRow[]; className?: string };
+type RankedBarsProps = { title: string; description: string; rows: RankedRow[]; action?: ReactNode; className?: string };
 
-/** Compares rows by amount. The rows spread out when the card is taller than its content. */
-export function RankedBars({ title, description, rows, className }: RankedBarsProps) {
+/** Compares rows by amount. */
+export function RankedBars({ title, description, rows, action, className }: RankedBarsProps) {
   const highest = Math.max(...rows.map((row) => row.amount));
 
   return (
-    <RankedCard title={title} description={description} className={className}>
-      <ul aria-label={title} className="grid flex-1 content-between gap-3.5">
+    <RankedCard title={title} description={description} action={action} className={className}>
+      <ul aria-label={title} className="grid gap-3.5">
         {rows.map(({ name, detail, value, amount }) => (
           <li key={name} className="grid gap-1.5">
             <span className="flex items-baseline gap-2">
@@ -40,12 +40,12 @@ type RankedBarsSkeletonProps = { title: string; description: string; count: numb
 export function RankedBarsSkeleton({ title, description, count, className }: RankedBarsSkeletonProps) {
   return (
     <RankedCard title={title} description={description} className={className}>
-      <div className="grid flex-1 content-between gap-3.5">
+      <div className="grid gap-3.5">
         {Array.from({ length: count }, (_, index) => (
           <div key={index} className="grid gap-1.5">
             <span className="flex justify-between">
-              <TextSkeleton>Handlebar bag, 9 L</TextSkeleton>
-              <TextSkeleton>$8,280</TextSkeleton>
+              <TextSkeleton>iPhone 17, 256 GB</TextSkeleton>
+              <TextSkeleton>Rp 828.0M</TextSkeleton>
             </span>
             <Skeleton className="h-1.5 rounded-full" />
           </div>
@@ -55,16 +55,19 @@ export function RankedBarsSkeleton({ title, description, count, className }: Ran
   );
 }
 
-type RankedCardProps = { title: string; description: string; className?: string; children: ReactNode };
+type RankedCardProps = Pick<RankedBarsProps, "title" | "description" | "action" | "className"> & {
+  children: ReactNode;
+};
 
-function RankedCard({ title, description, className, children }: RankedCardProps) {
+function RankedCard({ title, description, action, className, children }: RankedCardProps) {
   return (
     <Card className={className}>
       <CardHeader>
         <CardTitle>{title}</CardTitle>
         <CardDescription>{description}</CardDescription>
+        {action && <CardAction>{action}</CardAction>}
       </CardHeader>
-      <CardContent className="flex flex-1 flex-col">{children}</CardContent>
+      <CardContent>{children}</CardContent>
     </Card>
   );
 }

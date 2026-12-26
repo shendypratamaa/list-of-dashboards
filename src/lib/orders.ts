@@ -1,9 +1,9 @@
 import { daysBetween, type Day } from "./dates";
 
-export const CHANNELS = ["Web shop", "Marketplace", "Bike shops"] as const;
+export const CHANNELS = ["Web shop", "Marketplace", "Business"] as const;
 export type Channel = (typeof CHANNELS)[number];
 
-export const CARRIERS = ["DHL", "UPS", "FedEx"] as const;
+export const CARRIERS = ["JNE", "J&T", "SiCepat"] as const;
 export type Carrier = (typeof CARRIERS)[number];
 
 export type Shipment = { carrier: Carrier; trackingNumber: string };
@@ -24,7 +24,7 @@ export const STATUS_LABELS: Record<OrderStatus, string> = {
   returned: "Returned",
 };
 
-export type OrderLine = { product: string; quantity: number; unitCents: number };
+export type OrderLine = { product: string; quantity: number; unitPrice: number };
 
 export type Order = {
   id: string;
@@ -37,7 +37,7 @@ export type Order = {
 };
 
 export function orderTotal(order: Order): number {
-  return order.lines.reduce((sum, line) => sum + line.quantity * line.unitCents, 0);
+  return order.lines.reduce((sum, line) => sum + line.quantity * line.unitPrice, 0);
 }
 
 export function shipOrder(orders: Order[], id: string, shipment: Shipment): Order[] {
@@ -60,10 +60,10 @@ export function filterOrders(orders: Order[], filter: OrderFilter): Order[] {
   );
 }
 
-export type StatusTotals = Record<OrderStatus | "all", { count: number; cents: number }>;
+export type StatusTotals = Record<OrderStatus | "all", { count: number; amount: number }>;
 
 export function totalsByStatus(orders: Order[]): StatusTotals {
-  const none = () => ({ count: 0, cents: 0 });
+  const none = () => ({ count: 0, amount: 0 });
   const totals: StatusTotals = {
     "to-ship": none(),
     shipped: none(),
@@ -72,10 +72,10 @@ export function totalsByStatus(orders: Order[]): StatusTotals {
     all: none(),
   };
   for (const order of orders) {
-    const cents = orderTotal(order);
+    const amount = orderTotal(order);
     for (const total of [totals[order.fulfillment.status], totals.all]) {
       total.count += 1;
-      total.cents += cents;
+      total.amount += amount;
     }
   }
   return totals;

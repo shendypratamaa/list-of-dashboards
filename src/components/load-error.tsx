@@ -16,7 +16,7 @@ export function LoadError({ onRetry }: { onRetry: () => void }) {
         <EmptyMedia variant="icon">
           <CloudAlertIcon aria-hidden />
         </EmptyMedia>
-        <EmptyTitle>The orders did not load</EmptyTitle>
+        <EmptyTitle>The data did not load</EmptyTitle>
         <EmptyDescription>Check your internet connection, then try again.</EmptyDescription>
       </EmptyHeader>
       <EmptyContent>

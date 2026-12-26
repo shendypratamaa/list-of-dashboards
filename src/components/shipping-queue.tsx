@@ -3,10 +3,12 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { buttonVariants } from "@/components/ui/button";
 import { Card, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
+import { Skeleton } from "@/components/ui/skeleton";
 import { daysBetween } from "@/lib/dates";
 import { formatMoney, plural } from "@/lib/format";
 import { isLate, orderTotal, type Order } from "@/lib/orders";
 import { TODAY } from "@/lib/sample-orders";
+import { TextSkeleton } from "./text-skeleton";
 
 /** Always covers the whole shop: an order still has to ship when a filter hides its channel. */
 export function ShippingQueue({ orders }: { orders: Order[] }) {
@@ -30,17 +32,32 @@ export function ShippingQueue({ orders }: { orders: Order[] }) {
   );
 }
 
+const SKELETON_ROWS = 7;
+
+export function ShippingQueueSkeleton() {
+  return (
+    <QueueCard title={<TextSkeleton>41 orders to ship</TextSkeleton>} action={<Skeleton className="h-8 w-full" />}>
+      {Array.from({ length: SKELETON_ROWS }, (_, index) => (
+        <div key={index} className="flex h-12 items-center justify-between px-2">
+          <TextSkeleton>Dimas Santoso</TextSkeleton>
+          <TextSkeleton>Rp 17,249,000</TextSkeleton>
+        </div>
+      ))}
+    </QueueCard>
+  );
+}
+
 type QueueCardProps = { title: ReactNode; action: ReactNode; children: ReactNode };
 
 /** The list scrolls inside the card, which takes the height of the content beside it. */
-export function QueueCard({ title, action, children }: QueueCardProps) {
+function QueueCard({ title, action, children }: QueueCardProps) {
   return (
     <Card className="flex-1">
       <CardHeader>
         <CardTitle>{title}</CardTitle>
         <CardDescription>All channels, longest wait first</CardDescription>
       </CardHeader>
-      <div className="relative min-h-96 flex-1">
+      <div className="relative min-h-75 flex-1">
         <div className="absolute inset-0 overflow-y-auto overscroll-contain px-2 [scrollbar-width:thin]">{children}</div>
       </div>
       <CardFooter>{action}</CardFooter>

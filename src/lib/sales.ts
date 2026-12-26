@@ -3,14 +3,15 @@ import { CHANNELS, orderTotal, type Channel, type Order } from "./orders";
 
 export const PERIODS = [7, 30, 90] as const;
 export type Period = (typeof PERIODS)[number];
+export const PERIOD_OPTIONS = PERIODS.map((period) => ({ value: period, label: `Last ${period} days` }));
 
 export type SalesFilter = { period: Period; channel: Channel | "all" };
 
-export type ProductSales = { product: string; units: number; cents: number };
-export type CitySales = { city: string; orderCount: number; cents: number };
-export type ChannelSales = { channel: Channel; orderCount: number; cents: number; share: number };
+export type ProductSales = { product: string; units: number; amount: number };
+export type CitySales = { city: string; orderCount: number; amount: number };
+export type ChannelSales = { channel: Channel; orderCount: number; amount: number; share: number };
 
-export type PeriodTotals = { cents: number; orderCount: number; returnedCount: number };
+export type PeriodTotals = { amount: number; orderCount: number; returnedCount: number };
 
 /** One day next to the matching day of the period before. */
 export type SalesPoint = { day: Day; previousDay: Day; current: PeriodTotals; previous: PeriodTotals };
@@ -23,15 +24,23 @@ export type SalesSummary = {
   products: ProductSales[];
   cities: CitySales[];
   channels: ChannelSales[];
+  /** The orders of this period, newest first. */
+  orders: Order[];
 };
 
-const noSales = (): PeriodTotals => ({ cents: 0, orderCount: 0, returnedCount: 0 });
+const noSales = (): PeriodTotals => ({ amount: 0, orderCount: 0, returnedCount: 0 });
 
 function addTotals(target: PeriodTotals, added: PeriodTotals) {
-  target.cents += added.cents;
+  target.amount += added.amount;
   target.orderCount += added.orderCount;
   target.returnedCount += added.returnedCount;
 }
+
+/** A long period shows several days per point, so a line stays readable. */
+const MAX_POINTS = 30;
+const DAYS_PER_POINT_IN_LONG_PERIODS = 5;
+
+export const daysPerPoint = (dayCount: number) => (dayCount > MAX_POINTS ? DAYS_PER_POINT_IN_LONG_PERIODS : 1);
 
 /** Adds up neighboring days, so a long period needs fewer points. */
 export function groupDays(points: SalesPoint[], size: number): SalesGroup[] {
@@ -58,24 +67,24 @@ export function groupDays(points: SalesPoint[], size: number): SalesGroup[] {
 export function rankProducts(orders: Order[]): ProductSales[] {
   const products = new Map<string, ProductSales>();
   for (const line of orders.flatMap((order) => order.lines)) {
-    const sales = products.get(line.product) ?? { product: line.product, units: 0, cents: 0 };
+    const sales = products.get(line.product) ?? { product: line.product, units: 0, amount: 0 };
     sales.units += line.quantity;
-    sales.cents += line.quantity * line.unitCents;
+    sales.amount += line.quantity * line.unitPrice;
     products.set(line.product, sales);
   }
-  return [...products.values()].sort((a, b) => b.cents - a.cents);
+  return [...products.values()].sort((a, b) => b.amount - a.amount);
 }
 
 /** Highest sales first. */
 export function rankCities(orders: Order[]): CitySales[] {
   const cities = new Map<string, CitySales>();
   for (const order of orders) {
-    const sales = cities.get(order.city) ?? { city: order.city, orderCount: 0, cents: 0 };
+    const sales = cities.get(order.city) ?? { city: order.city, orderCount: 0, amount: 0 };
     sales.orderCount += 1;
-    sales.cents += orderTotal(order);
+    sales.amount += orderTotal(order);
     cities.set(order.city, sales);
   }
-  return [...cities.values()].sort((a, b) => b.cents - a.cents);
+  return [...cities.values()].sort((a, b) => b.amount - a.amount);
 }
 
 /** Counts every order placed in the period, including orders returned later. */
@@ -95,7 +104,7 @@ export function summarizeSales(orders: Order[], filter: SalesFilter, today: Day)
     if (age < 0 || age >= period * 2) continue;
     const total = orderTotal(order);
     const orderTotals = {
-      cents: total,
+      amount: total,
       orderCount: 1,
       returnedCount: order.fulfillment.status === "returned" ? 1 : 0,
     };
@@ -120,9 +129,11 @@ export function summarizeSales(orders: Order[], filter: SalesFilter, today: Day)
     channels: CHANNELS.flatMap((channel) => {
       const channelOrders = currentOrders.filter((order) => order.channel === channel);
       if (channelOrders.length === 0) return [];
-      const cents = channelOrders.reduce((sum, order) => sum + orderTotal(order), 0);
-      return [{ channel, orderCount: channelOrders.length, cents, share: cents / current.cents }];
+      const amount = channelOrders.reduce((sum, order) => sum + orderTotal(order), 0);
+      return [{ channel, orderCount: channelOrders.length, amount, share: amount / current.amount }];
     }),
+    // Reversed first, so later orders of the same day also come first.
+    orders: currentOrders.reverse().sort((a, b) => b.placedOn.localeCompare(a.placedOn)),
   };
 }
 

@@ -1,3 +1,4 @@
+import { DEVICES, type AnalyticsFilter } from "./analytics";
 import { CHANNELS, STATUS_LABELS, type OrderFilter, type OrderStatus } from "./orders";
 import { PERIODS, type SalesFilter } from "./sales";
 
@@ -20,6 +21,16 @@ export const salesUrlFilter: UrlFilter<SalesFilter> = {
   }),
 };
 
+const analyticsDefaults: AnalyticsFilter = { period: 30, device: "all" };
+
+export const analyticsUrlFilter: UrlFilter<AnalyticsFilter> = {
+  defaults: analyticsDefaults,
+  parse: (params) => ({
+    period: pick(params.get("period"), PERIODS, analyticsDefaults.period),
+    device: pick(params.get("device"), DEVICES, analyticsDefaults.device),
+  }),
+};
+
 const orderDefaults: OrderFilter = { status: "to-ship", channel: "all", search: "" };
 
 export const orderUrlFilter: UrlFilter<OrderFilter> = {
@@ -30,6 +41,12 @@ export const orderUrlFilter: UrlFilter<OrderFilter> = {
     search: params.get("search") ?? orderDefaults.search,
   }),
 };
+
+/** Links to the Orders page with a filter already set. */
+export function ordersHref(filter: Partial<OrderFilter>): string {
+  const query = toQuery({ ...orderDefaults, ...filter }, orderDefaults);
+  return query ? `/orders/?${query}` : "/orders/";
+}
 
 /** Leaves out default values, so an unfiltered page keeps a clean address. */
 export function toQuery<T extends Record<string, string | number>>(filter: T, defaults: T): string {

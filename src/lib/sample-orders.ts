@@ -1,4 +1,5 @@
 import { addDays, type Day } from "./dates";
+import { createRandom } from "./random";
 import { CARRIERS, type Channel, type Fulfillment, type Order, type OrderLine } from "./orders";
 
 /** The sample shop's "today". Fixed, so the numbers are the same on every visit. */
@@ -6,73 +7,63 @@ export const TODAY: Day = "2026-12-20";
 
 const DAYS_OF_HISTORY = 180;
 
+/** Real product names with example prices in whole rupiah, not current retail prices. */
 const PRODUCTS = [
-  { name: "Roll-top pannier, 22 L", unitCents: 9800, weight: 24 },
-  { name: "Handlebar bag, 9 L", unitCents: 7200, weight: 20 },
-  { name: "Frame bag, half", unitCents: 6400, weight: 16 },
-  { name: "Saddle pack, 14 L", unitCents: 11500, weight: 13 },
-  { name: "Top tube pouch", unitCents: 3400, weight: 15 },
-  { name: "Fork cage bag, pair", unitCents: 8600, weight: 8 },
-  { name: "Rain cover, orange", unitCents: 2200, weight: 12 },
-  { name: "Rack trunk, 12 L", unitCents: 12900, weight: 6 },
+  { name: "iPhone 17, 256 GB", unitPrice: 17_249_000, weight: 24 },
+  { name: "AirPods Pro 3", unitPrice: 4_499_000, weight: 20 },
+  { name: "iPhone 17 Pro, 256 GB", unitPrice: 23_749_000, weight: 16 },
+  { name: "Apple Watch SE", unitPrice: 4_999_000, weight: 13 },
+  { name: "USB-C charger, 20 W", unitPrice: 449_000, weight: 15 },
+  { name: "MacBook Air, 13-inch", unitPrice: 18_999_000, weight: 8 },
+  { name: "iPad Air, 11-inch", unitPrice: 11_499_000, weight: 12 },
+  { name: "AirTag, pack of 4", unitPrice: 1_799_000, weight: 6 },
 ];
 
 const FIRST_NAMES = [
-  "Maya",
-  "Jonas",
-  "Priya",
-  "Tom",
-  "Ines",
-  "Kofi",
-  "Hana",
-  "Luca",
-  "Freya",
-  "Diego",
-  "Amara",
-  "Nils",
-  "Sofia",
-  "Owen",
-  "Mei",
-  "Ravi",
+  "Budi",
+  "Sari",
+  "Agus",
+  "Dewi",
+  "Rizky",
+  "Putri",
+  "Andi",
+  "Ayu",
+  "Dimas",
+  "Rina",
+  "Eko",
+  "Wulan",
+  "Fajar",
+  "Intan",
+  "Hendra",
+  "Nadia",
 ];
 const LAST_NAMES = [
-  "Lindqvist",
-  "Okafor",
-  "Marsh",
-  "Ferreira",
-  "Novak",
-  "Tanaka",
-  "Byrne",
-  "Castillo",
-  "Weber",
-  "Iyer",
-  "Dubois",
-  "Hale",
+  "Santoso",
+  "Wijaya",
+  "Pratiwi",
+  "Hidayat",
+  "Kusuma",
+  "Saputra",
+  "Lubis",
+  "Siregar",
+  "Nugroho",
+  "Permata",
+  "Gunawan",
+  "Halim",
 ];
-const BIKE_SHOPS = ["Northside Cycles", "Gravel & Co.", "The Spoke Room", "Harbour Bikes", "Ridgeline Cycles"];
+const BUSINESSES = ["Studio Teras", "Klinik Halaman", "Kantor Sudut", "Sekolah Loteng", "Hotel Hujan"];
 const CITIES = [
-  "Portland",
-  "Berlin",
-  "Bristol",
-  "Utrecht",
-  "Denver",
-  "Lyon",
-  "Toronto",
-  "Copenhagen",
-  "Melbourne",
-  "Dublin",
+  "Jakarta",
+  "Bandung",
+  "Surabaya",
+  "Yogyakarta",
+  "Semarang",
+  "Medan",
+  "Denpasar",
+  "Makassar",
+  "Malang",
+  "Palembang",
 ];
-
-/** Small seeded generator (mulberry32), so the sample data never changes. */
-function createRandom(seed: number): () => number {
-  let state = seed;
-  return () => {
-    state = (state + 0x6d2b79f5) | 0;
-    let t = Math.imul(state ^ (state >>> 15), 1 | state);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
 
 export function createSampleOrders(): Order[] {
   const random = createRandom(2212);
@@ -86,10 +77,10 @@ export function createSampleOrders(): Order[] {
 
   function createLines(channel: Channel): OrderLine[] {
     const chosen = new Set(Array.from({ length: random() < 0.35 ? 2 : 1 }, pickProduct));
-    return [...chosen].map(({ name, unitCents }) => ({
+    return [...chosen].map(({ name, unitPrice }) => ({
       product: name,
-      unitCents,
-      quantity: channel === "Bike shops" ? 2 + Math.floor(random() * 4) : random() < 0.12 ? 2 : 1,
+      unitPrice,
+      quantity: channel === "Business" ? 4 + Math.floor(random() * 7) : random() < 0.12 ? 2 : 1,
     }));
   }
 
@@ -113,11 +104,11 @@ export function createSampleOrders(): Order[] {
 
     for (let i = 0; i < count; i++) {
       const roll = random();
-      const channel: Channel = roll < 0.62 ? "Web shop" : roll < 0.92 ? "Marketplace" : "Bike shops";
+      const channel: Channel = roll < 0.62 ? "Web shop" : roll < 0.92 ? "Marketplace" : "Business";
       orders.push({
         id: `P${4001 + orders.length}`,
         placedOn,
-        customer: channel === "Bike shops" ? pick(BIKE_SHOPS) : `${pick(FIRST_NAMES)} ${pick(LAST_NAMES)}`,
+        customer: channel === "Business" ? pick(BUSINESSES) : `${pick(FIRST_NAMES)} ${pick(LAST_NAMES)}`,
         city: pick(CITIES),
         channel,
         lines: createLines(channel),
