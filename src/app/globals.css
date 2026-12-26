@@ -1,0 +1,46 @@
+@import "tailwindcss";
+
+@theme {
+  --color-pine: #17362f;
+  --color-pine-line: #35544c;
+  --color-pine-soft: #a9c0b9;
+  --color-webbing: #d28e05;
+  --color-mist: #eaf0ee;
+  --color-line: #d3deda;
+  --color-ink: #142b26;
+  --color-ink-soft: #4d635d;
+  --color-moss: #0e7f62;
+  --color-iris: #5566dd;
+  --color-rose: #d9568f;
+  --color-alert: #b3322b;
+  --font-sans: var(--font-schibsted), system-ui, sans-serif;
+}
+
+body {
+  background: var(--color-mist);
+  color: var(--color-ink);
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-webbing);
+  outline-offset: 3px;
+}
+
+/* The order panel slides in from the edge it is attached to. */
+.order-panel {
+  transition: translate 180ms ease-out;
+}
+@starting-style {
+  .order-panel[open] {
+    translate: 100% 0;
+  }
+}
+.order-panel::backdrop {
+  background: rgb(20 43 38 / 0.45);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .order-panel {
+    transition: none;
+  }
+}
