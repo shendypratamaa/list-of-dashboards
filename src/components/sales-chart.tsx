@@ -1,52 +1,66 @@
 "use client";
 
+import { useMemo, useState } from "react";
 import { Area, AreaChart, CartesianGrid, XAxis, YAxis } from "recharts";
+import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { ChartContainer, ChartTooltip, type ChartConfig } from "@/components/ui/chart";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { formatDay } from "@/lib/format";
-import { groupDays, type SalesGroup, type SalesPoint } from "@/lib/sales";
-import { METRIC_DEFINITIONS, type SalesMetric } from "@/lib/sales-metrics";
+import { daysPerPoint, groupDays, type SalesGroup, type SalesPoint } from "@/lib/sales";
+import { METRIC_DEFINITIONS, SALES_METRICS, type SalesMetric } from "@/lib/sales-metrics";
+import { FilterSelect } from "./filter-select";
 
-/** A long period shows several days per point, so the line stays readable. */
-const MAX_POINTS = 30;
-const DAYS_PER_POINT_IN_LONG_PERIODS = 5;
+export const SALES_CHART_TITLES = { title: "Trend", description: "Compared with the period before" };
 
-type SalesChartProps = { metric: SalesMetric; points: SalesPoint[] };
+const METRIC_OPTIONS = SALES_METRICS.map((metric) => ({ value: metric, label: METRIC_DEFINITIONS[metric].label }));
 
-export function SalesChart({ metric, points }: SalesChartProps) {
-  const daysPerPoint = points.length > MAX_POINTS ? DAYS_PER_POINT_IN_LONG_PERIODS : 1;
+export function SalesChart({ points }: { points: SalesPoint[] }) {
+  const [metric, setMetric] = useState<SalesMetric>("sales");
+  const groupSize = daysPerPoint(points.length);
+  const groups = useMemo(() => groupDays(points, groupSize), [points, groupSize]);
 
   return (
-    <Tabs defaultValue="chart" className="flex-1 gap-4">
-      <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
-        <ul aria-label="Chart lines" className="flex gap-4 text-xs text-muted-foreground">
-          <li className="flex items-center gap-1.5">
-            <span aria-hidden className="h-0.5 w-4 rounded-full bg-chart-1" />
-            {daysPerPoint === 1 ? "This period, per day" : `This period, per ${daysPerPoint} days`}
-          </li>
-          <li className="flex items-center gap-1.5">
-            <span aria-hidden className="h-0.5 w-4 rounded-full bg-muted-foreground/60" />
-            Period before
-          </li>
-        </ul>
-        <TabsList className="ml-auto">
-          <TabsTrigger value="chart" className="px-2.5">
-            Chart
-          </TabsTrigger>
-          <TabsTrigger value="table" className="px-2.5">
-            Table
-          </TabsTrigger>
-        </TabsList>
-      </div>
-      <TabsContent value="chart" className="relative min-h-80">
-        <MetricAreas metric={metric} groups={groupDays(points, daysPerPoint)} />
-      </TabsContent>
-      <TabsContent value="table" className="relative min-h-80">
-        <div className="absolute inset-0 overflow-y-auto">
-          <DailyTable metric={metric} points={points} />
-        </div>
-      </TabsContent>
+    <Tabs defaultValue="chart" className="flex-1">
+      <Card className="flex-1">
+        <CardHeader>
+          <CardTitle>{SALES_CHART_TITLES.title}</CardTitle>
+          <CardDescription>{SALES_CHART_TITLES.description}</CardDescription>
+          <CardAction className="flex flex-wrap justify-end gap-2">
+            <FilterSelect label="Metric" value={metric} options={METRIC_OPTIONS} onChange={setMetric} />
+            <TabsList>
+              <TabsTrigger value="chart" className="px-2.5">
+                Chart
+              </TabsTrigger>
+              <TabsTrigger value="table" className="px-2.5">
+                Table
+              </TabsTrigger>
+            </TabsList>
+          </CardAction>
+        </CardHeader>
+        <CardContent className="flex flex-1 flex-col">
+          <TabsContent value="chart" className="flex flex-col gap-3">
+            <div className="relative min-h-(--chart-height) flex-1">
+              <MetricAreas metric={metric} groups={groups} />
+            </div>
+            <ul aria-label="Chart lines" className="flex justify-center gap-4 text-xs">
+              <li className="flex items-center gap-1.5">
+                <span aria-hidden className="size-2 rounded-[2px] bg-chart-1" />
+                {groupSize === 1 ? "This period, per day" : `This period, per ${groupSize} days`}
+              </li>
+              <li className="flex items-center gap-1.5">
+                <span aria-hidden className="size-2 rounded-[2px] bg-muted-foreground/60" />
+                Period before
+              </li>
+            </ul>
+          </TabsContent>
+          <TabsContent value="table" className="relative min-h-(--chart-height)">
+            <div className="absolute inset-0 overflow-y-auto">
+              <DailyTable metric={metric} points={points} />
+            </div>
+          </TabsContent>
+        </CardContent>
+      </Card>
     </Tabs>
   );
 }
@@ -55,7 +69,7 @@ const NO_CONFIG: ChartConfig = {};
 const MOTION = { animationDuration: 500, animationEasing: "ease-out" } as const;
 
 function MetricAreas({ metric, groups }: { metric: SalesMetric; groups: SalesGroup[] }) {
-  const { read, format } = METRIC_DEFINITIONS[metric];
+  const { read, formatShort } = METRIC_DEFINITIONS[metric];
   return (
     <ChartContainer
       config={NO_CONFIG}
@@ -78,7 +92,7 @@ function MetricAreas({ metric, groups }: { metric: SalesMetric; groups: SalesGro
           tickMargin={8}
           minTickGap={40}
         />
-        <YAxis tickFormatter={format} tickLine={false} axisLine={false} width={52} allowDecimals={false} />
+        <YAxis tickFormatter={formatShort} tickLine={false} axisLine={false} width={84} allowDecimals={false} />
         <ChartTooltip
           content={({ active, payload }) => {
             const group: SalesGroup | undefined = payload?.[0]?.payload;
@@ -141,7 +155,7 @@ function showMetric(metric: SalesMetric, totals: SalesPoint["current"]): string 
   return value === null ? "No orders" : format(value);
 }
 
-function DailyTable({ metric, points }: SalesChartProps) {
+function DailyTable({ metric, points }: { metric: SalesMetric; points: SalesPoint[] }) {
   const { label } = METRIC_DEFINITIONS[metric];
   return (
     <Table>

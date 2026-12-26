@@ -10,7 +10,7 @@ const HEADERS = [
   "Status",
   "Carrier",
   "Tracking number",
-  "Total (USD)",
+  "Total (IDR)",
 ];
 
 const quote = (value: string) => `"${value.replaceAll('"', '""')}"`;
@@ -28,7 +28,7 @@ export function ordersToCsv(orders: Order[]): string {
       STATUS_LABELS[order.fulfillment.status],
       shipment?.carrier ?? "",
       shipment?.trackingNumber ?? "",
-      (orderTotal(order) / 100).toFixed(2),
+      String(orderTotal(order)),
     ];
   });
   return [HEADERS, ...rows].map((row) => row.map(quote).join(",")).join("\r\n");

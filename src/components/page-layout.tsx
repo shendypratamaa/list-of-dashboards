@@ -1,25 +1,27 @@
 import type { ReactNode } from "react";
 
-/** Fills the screen below the header, so cards can grow instead of leaving a gap at the bottom. */
+/**
+ * The spacing of shadcn's dashboard block, with a width limit so cards keep their proportions on large monitors.
+ * Each block fades in when a page opens and again when its data replaces the placeholder.
+ */
 export function PageBody({ children }: { children: ReactNode }) {
-  return <div className="flex flex-1 flex-col p-4 pb-0 lg:p-6 lg:pb-0">{children}</div>;
-}
-
-/** Main content with a side rail on wide screens. Shared by both pages and their placeholders. */
-export function RailLayout({ rail, children }: { rail: ReactNode; children: ReactNode }) {
   return (
-    <div className="grid flex-1 grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1fr)_20rem]">
-      <div className="flex min-w-0 flex-col gap-4">{children}</div>
-      <div className="flex min-w-0 flex-col gap-4">{rail}</div>
-    </div>
-  );
-}
-
-/** Three blocks in a row on very wide screens. Below that, the last one takes a row of its own. */
-export function BlockRow({ children }: { children: ReactNode }) {
-  return (
-    <div className="grid gap-4 md:max-2xl:grid-cols-2 md:max-2xl:*:last:col-span-2 2xl:flex-1 2xl:grid-cols-3">
+    <div className="@container/main mx-auto flex w-full max-w-[110rem] flex-1 flex-col gap-4 p-4 *:animate-in *:duration-300 *:fade-in-0 *:slide-in-from-bottom-2 lg:p-6">
       {children}
     </div>
   );
+}
+
+/** A wide block with a narrower one beside it. They stack when the page is narrow. */
+export function MainAndSide({ main, side }: { main: ReactNode; side: ReactNode }) {
+  return (
+    <div className="grid grid-cols-1 gap-4 @5xl/main:grid-cols-3">
+      <div className="flex min-w-0 flex-col gap-4 @5xl/main:col-span-2">{main}</div>
+      <div className="flex min-w-0 flex-col gap-4">{side}</div>
+    </div>
+  );
+}
+
+export function ThreeBlocks({ children }: { children: ReactNode }) {
+  return <div className="grid grid-cols-1 gap-4 @5xl/main:grid-cols-3">{children}</div>;
 }

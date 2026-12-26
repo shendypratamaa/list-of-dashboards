@@ -22,14 +22,14 @@ export function OrderSteps({ status }: { status: OrderStatus }) {
               <span
                 aria-hidden
                 className={cn(
-                  "absolute top-3 right-1/2 h-0.5 w-full -translate-y-1/2",
+                  "absolute top-3 right-[calc(50%+1rem)] left-[calc(-50%+1rem)] h-0.5 -translate-y-1/2 rounded-full",
                   isDone ? "bg-chart-1" : "bg-border",
                 )}
               />
             )}
             <span
               className={cn(
-                "relative flex size-6 items-center justify-center rounded-full border-2 bg-popover",
+                "relative flex size-6 items-center justify-center rounded-full border-2",
                 isDone && "border-chart-1 bg-chart-1 text-white",
               )}
             >

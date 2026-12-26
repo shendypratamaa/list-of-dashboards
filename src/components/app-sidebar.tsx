@@ -1,17 +1,26 @@
 "use client";
 
 import {
-  BikeIcon,
   BoxesIcon,
+  CalendarDaysIcon,
   ChartNoAxesCombinedIcon,
+  ClipboardCheckIcon,
+  CodeXmlIcon,
+  CogIcon,
+  CreditCardIcon,
+  FileChartColumnIcon,
+  FileTextIcon,
   MegaphoneIcon,
+  MousePointerClickIcon,
   PackageIcon,
   SettingsIcon,
+  SirenIcon,
   StarIcon,
   TagIcon,
   TicketPercentIcon,
   UsersIcon,
   UsersRoundIcon,
+  WrenchIcon,
   type LucideIcon,
 } from "lucide-react";
 import Link from "next/link";
@@ -33,41 +42,52 @@ import {
 import { totalsByStatus } from "@/lib/orders";
 import { useOrders } from "./orders-provider";
 
-/** A section without an href is a placeholder: this sample only builds Sales and Orders. */
+/** A section without an href is a placeholder that shows how a full admin would be laid out. */
 type Section = { name: string; icon: LucideIcon; href?: string };
 
 const GROUPS: { label: string; sections: Section[] }[] = [
   {
-    label: "Overview",
+    label: "Store",
     sections: [
       { name: "Sales", icon: ChartNoAxesCombinedIcon, href: "/" },
       { name: "Orders", icon: PackageIcon, href: "/orders/" },
-    ],
-  },
-  {
-    label: "Catalog",
-    sections: [
       { name: "Products", icon: TagIcon },
       { name: "Inventory", icon: BoxesIcon },
-    ],
-  },
-  {
-    label: "Growth",
-    sections: [
       { name: "Customers", icon: UsersIcon },
-      { name: "Reviews", icon: StarIcon },
-      { name: "Campaigns", icon: MegaphoneIcon },
       { name: "Discounts", icon: TicketPercentIcon },
     ],
   },
   {
-    label: "Shop",
+    label: "Website",
     sections: [
+      { name: "Analytics", icon: MousePointerClickIcon, href: "/analytics/" },
+      { name: "Campaigns", icon: MegaphoneIcon },
+      { name: "Reviews", icon: StarIcon },
+      { name: "Pages", icon: FileTextIcon },
+    ],
+  },
+  {
+    label: "Workshop",
+    sections: [
+      { name: "Andon monitoring", icon: SirenIcon, href: "/andon/" },
+      { name: "Production plan", icon: CalendarDaysIcon },
+      { name: "Machines", icon: CogIcon },
+      { name: "Quality checks", icon: ClipboardCheckIcon },
+      { name: "Maintenance", icon: WrenchIcon },
+    ],
+  },
+  {
+    label: "Company",
+    sections: [
+      { name: "Reports", icon: FileChartColumnIcon },
       { name: "Team", icon: UsersRoundIcon },
+      { name: "Billing", icon: CreditCardIcon },
       { name: "Settings", icon: SettingsIcon },
     ],
   },
 ];
+
+const CODE_URL = "https://github.com/shendypratamaa/list-of-dashboards";
 
 const withoutSlash = (path: string) => path.replace(/\/$/, "");
 
@@ -75,24 +95,24 @@ export function AppSidebar() {
   const pathname = usePathname();
   const { state } = useOrders();
   const { setOpenMobile } = useSidebar();
-  const waiting = state.status === "ready" ? totalsByStatus(state.orders)["to-ship"].count : undefined;
+  const waiting = state.status === "ready" ? totalsByStatus(state.data)["to-ship"].count : undefined;
 
   return (
-    <Sidebar collapsible="icon">
+    <Sidebar variant="inset" collapsible="icon">
       <SidebarHeader>
         <div className="flex h-10 items-center gap-2 overflow-hidden">
-          <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary text-primary-foreground">
-            <BikeIcon className="size-4" />
+          <span aria-hidden className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary text-xs font-semibold text-primary-foreground">
+            SP
           </span>
           <span className="grid text-sm leading-tight whitespace-nowrap">
-            <span className="font-semibold">Pannier &amp; Post</span>
-            <span className="text-xs text-muted-foreground">Bike bags</span>
+            <span className="font-semibold">Shendy Pratama</span>
+            <span className="text-xs text-muted-foreground">List of dashboards</span>
           </span>
         </div>
       </SidebarHeader>
       <SidebarContent role="navigation" aria-label="Main">
         {GROUPS.map(({ label, sections }) => (
-          <SidebarGroup key={label} className="py-1">
+          <SidebarGroup key={label} >
             <SidebarGroupLabel>{label}</SidebarGroupLabel>
             <SidebarMenu>
               {sections.map(({ name, icon: Icon, href }) => {
@@ -123,8 +143,15 @@ export function AppSidebar() {
           </SidebarGroup>
         ))}
       </SidebarContent>
-      <SidebarFooter className="p-4 text-xs text-muted-foreground group-data-[collapsible=icon]:hidden">
-        This sample includes Sales and Orders. The other sections are placeholders.
+      <SidebarFooter>
+        <SidebarMenu>
+          <SidebarMenuItem>
+            <SidebarMenuButton tooltip="View the code" render={<a href={CODE_URL} target="_blank" rel="noreferrer" />}>
+              <CodeXmlIcon />
+              <span>View the code</span>
+            </SidebarMenuButton>
+          </SidebarMenuItem>
+        </SidebarMenu>
       </SidebarFooter>
       <SidebarRail />
     </Sidebar>
