@@ -1,11 +1,28 @@
 import { render, screen, within } from "@testing-library/react";
 import userEvent, { type UserEvent } from "@testing-library/user-event";
-import type { ReactNode } from "react";
-import { beforeAll, describe, expect, it, vi } from "vitest";
+import { useSyncExternalStore, type ReactNode } from "react";
+import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { OrdersProvider } from "./orders-provider";
 import { OrdersView } from "./orders-view";
 import { SalesOverview } from "./sales-overview";
 import { SidebarProvider } from "./ui/sidebar";
+
+// Next.js updates useSearchParams after history.replaceState. Outside its router, this does the same.
+vi.mock("next/navigation", () => {
+  const listeners = new Set<() => void>();
+  const replaceState = window.history.replaceState.bind(window.history);
+  window.history.replaceState = (...args) => {
+    replaceState(...args);
+    listeners.forEach((listener) => listener());
+  };
+  const subscribe = (listener: () => void) => {
+    listeners.add(listener);
+    return () => listeners.delete(listener);
+  };
+  return { useSearchParams: () => new URLSearchParams(useSyncExternalStore(subscribe, () => window.location.search)) };
+});
+
+beforeEach(() => window.history.replaceState(null, "", "/"));
 
 beforeAll(() => {
   // jsdom has no layout, so it lacks these browser APIs.
@@ -51,7 +68,16 @@ describe("sales page", () => {
     expect(screen.getAllByText(/vs the 7 days before/)).toHaveLength(3);
     const channels = within(screen.getByRole("list", { name: "Channels" })).getAllByRole("listitem");
     expect(channels).toHaveLength(1);
-    expect(channels[0]).toHaveTextContent("Bike shops100%");
+    expect(channels[0]).toHaveTextContent(/Bike shops.*100%/);
+  });
+});
+
+describe("sales metrics", () => {
+  it("shows the chosen metric in the daily table", async () => {
+    const user = renderPage(<SalesOverview />);
+    await user.click(await screen.findByRole("tab", { name: /^Average order/ }, LOADED));
+    await user.click(screen.getByRole("tab", { name: "Table" }));
+    expect(screen.getAllByRole("columnheader", { name: "Average order" })).toHaveLength(2);
   });
 });
 
@@ -91,5 +117,36 @@ describe("orders page", () => {
     const user = renderPage(<OrdersView />);
     await user.type(await screen.findByRole("searchbox", {}, LOADED), "zzzz");
     expect(await screen.findByText(/No orders match/, {}, LOADED)).toBeInTheDocument();
+  });
+});
+
+describe("filters in the URL", () => {
+  it("opens the view in the link and ignores unknown values", async () => {
+    window.history.replaceState(null, "", "/?status=returned&channel=Nowhere");
+    renderPage(<OrdersView />);
+    expect(await screen.findByRole("tab", { name: /^Returned/ }, LOADED)).toHaveAttribute("aria-selected", "true");
+    expect(screen.getByRole("combobox", { name: "Sales channel" })).toHaveTextContent("All channels");
+  });
+
+  it("saves changes and leaves out defaults", async () => {
+    const user = renderPage(<OrdersView />);
+    await user.type(await screen.findByRole("searchbox", {}, LOADED), "dublin");
+    expect(screen.getByRole("searchbox")).toHaveValue("dublin");
+    expect(window.location.search).toBe("?search=dublin");
+
+    await user.clear(screen.getByRole("searchbox"));
+    expect(window.location.search).toBe("");
+  });
+});
+
+describe("failed loading", () => {
+  it("offers another try and keeps the filters", async () => {
+    window.history.replaceState(null, "", "/?period=7&simulate=error");
+    const user = renderPage(<SalesOverview />);
+    expect(await screen.findByRole("alert", {}, LOADED)).toHaveTextContent("The orders did not load");
+
+    await user.click(screen.getByRole("button", { name: "Try again" }));
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    expect(await screen.findAllByText(/vs the 7 days before/, {}, LOADED)).toHaveLength(3);
   });
 });

@@ -30,6 +30,7 @@ import {
   SidebarRail,
   useSidebar,
 } from "@/components/ui/sidebar";
+import { totalsByStatus } from "@/lib/orders";
 import { useOrders } from "./orders-provider";
 
 /** A section without an href is a placeholder: this sample only builds Sales and Orders. */
@@ -72,9 +73,9 @@ const withoutSlash = (path: string) => path.replace(/\/$/, "");
 
 export function AppSidebar() {
   const pathname = usePathname();
-  const { orders } = useOrders();
+  const { state } = useOrders();
   const { setOpenMobile } = useSidebar();
-  const waiting = orders?.filter((order) => order.fulfillment.status === "to-ship").length;
+  const waiting = state.status === "ready" ? totalsByStatus(state.orders)["to-ship"].count : undefined;
 
   return (
     <Sidebar collapsible="icon">

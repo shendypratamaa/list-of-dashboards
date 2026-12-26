@@ -50,8 +50,8 @@ const columns = helper.columns([
 ]);
 
 export const COLUMN_CLASSES: Record<string, string> = {
-  items: "hidden xl:table-cell",
-  channel: "hidden xl:table-cell",
+  items: "hidden min-[1400px]:table-cell",
+  channel: "hidden 2xl:table-cell",
   status: "hidden lg:table-cell",
   total: "text-right font-medium tabular-nums",
 };
@@ -59,7 +59,7 @@ export const COLUMN_CLASSES: Record<string, string> = {
 const SORT_ICONS = { asc: ArrowUpIcon, desc: ArrowDownIcon, none: ChevronsUpDownIcon };
 const ARIA_SORT = { asc: "ascending", desc: "descending", none: "none" } as const;
 
-export const PAGE_SIZE = 10;
+export const PAGE_SIZE = 13;
 
 type OrdersTableProps = { orders: Order[]; newestFirst: boolean; onOpen: (id: string) => void };
 
@@ -78,15 +78,15 @@ export function OrdersTable({ orders, newestFirst, onOpen }: OrdersTableProps) {
 
   if (orders.length === 0) {
     return (
-      <p className="rounded-lg border border-dashed p-10 text-center text-sm text-muted-foreground">
+      <p className="flex flex-1 items-center justify-center p-10 text-center text-sm text-muted-foreground">
         No orders match. Try another status or a shorter search.
       </p>
     );
   }
 
   return (
-    <div className="grid animate-in grid-cols-1 gap-4 duration-300 fade-in-0">
-      <div className="overflow-hidden rounded-lg border">
+    <div className="flex flex-1 animate-in flex-col duration-300 fade-in-0">
+      <div className="flex-1">
         <Table>
           <TableHeader className="bg-muted/50">
             {table.getHeaderGroups().map((group) => (
@@ -136,7 +136,7 @@ export function OrdersTable({ orders, newestFirst, onOpen }: OrdersTableProps) {
         </Table>
       </div>
 
-      <div className="flex items-center justify-between gap-4 text-sm text-muted-foreground">
+      <div className="flex items-center justify-between gap-4 border-t px-4 py-3 text-sm text-muted-foreground">
         <p>
           {orders.length.toLocaleString("en-US")} {orders.length === 1 ? "order" : "orders"}, page{" "}
           {table.state.pagination.pageIndex + 1} of {table.getPageCount()}

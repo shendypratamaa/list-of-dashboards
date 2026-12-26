@@ -88,8 +88,8 @@
   --input: oklch(0.922 0 0);
   --ring: oklch(0.708 0 0);
   --chart-1: #2563eb;
-  --chart-2: oklch(0.556 0 0);
-  --chart-3: oklch(0.439 0 0);
+  --chart-2: #60a5fa;
+  --chart-3: #bfdbfe;
   --chart-4: oklch(0.371 0 0);
   --chart-5: oklch(0.269 0 0);
   --radius: 0.625rem;
@@ -125,8 +125,8 @@
   --input: oklch(1 0 0 / 15%);
   --ring: oklch(0.556 0 0);
   --chart-1: #3b82f6;
-  --chart-2: oklch(0.556 0 0);
-  --chart-3: oklch(0.439 0 0);
+  --chart-2: #93c5fd;
+  --chart-3: #1e40af;
   --chart-4: oklch(0.371 0 0);
   --chart-5: oklch(0.269 0 0);
   --sidebar: oklch(0.205 0 0);
@@ -152,5 +152,11 @@
   }
   html.dark {
     color-scheme: dark;
+  }
+  /* shadcn sizes use rem, so this scales everything together on very wide screens. */
+  @media (min-width: 2200px) {
+    html {
+      font-size: 112.5%;
+    }
   }
 }
