@@ -8,6 +8,7 @@ A sales dashboard for a made-up online shop that sells bike bags. The shop, its 
 
 - **Sales page:** choose a period and a sales channel. The summary cards, chart, best sellers and channel split update together.
 - **Orders page:** see what is waiting, late, on the way and returned. Switch status tabs, search, filter by channel, sort, and export the result as CSV. Open a waiting order, enter a carrier and tracking number, and mark it as shipped.
+- **Sidebar:** Sales and Orders work. The other sections are placeholders that show how a full shop admin would be laid out.
 - **Phones, tablets and desktops:** the layout adapts, and the sidebar becomes a menu on phones.
 - **Loading:** shimmer placeholders have the same size as the loaded page, so nothing jumps. The loading time is simulated in `src/lib/orders-api.ts`, the one place to connect a real API.
 - **Light and dark mode:** follows the system setting, with a switch in the header.
