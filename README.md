@@ -6,15 +6,17 @@ A sales dashboard for a made-up online shop that sells bike bags. The shop, its 
 
 ## What it shows
 
-- **Sales page:** choose a period and a sales channel inside the summary sentence. The chart, best sellers and channel split update together.
+- **Sales page:** choose a period and a sales channel. The summary cards, chart, best sellers and channel split update together.
 - **Orders page:** filter by status, search, sort and page through orders. Open a waiting order, enter a carrier and tracking number, and mark it as shipped.
-- **Phones, tablets and desktops:** the layout adapts, and the chart works with touch and arrow keys.
+- **Phones, tablets and desktops:** the layout adapts, and the sidebar becomes a menu on phones.
+- **Loading:** shimmer placeholders have the same size as the loaded page, so nothing jumps. The loading time is simulated in `src/lib/orders-api.ts`, the one place to connect a real API.
+- **Light and dark mode:** follows the system setting, with a switch in the header.
 
 Changes stay in memory and reset when you reload the page. There is no backend.
 
 ## Built with
 
-Next.js (static export), React, TypeScript, Tailwind CSS, TanStack Table, React Hook Form, Zod, Vitest and React Testing Library. The chart is plain SVG.
+Next.js (static export), React, TypeScript, Tailwind CSS, shadcn/ui, Recharts, TanStack Table, React Hook Form, Zod, Vitest and React Testing Library.
 
 ## Run it
 

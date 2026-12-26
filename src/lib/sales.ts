@@ -10,12 +10,11 @@ export type SalesPoint = { day: Day; cents: number; previousDay: Day; previousCe
 export type ProductSales = { product: string; units: number; cents: number };
 export type ChannelSales = { channel: Channel; cents: number; share: number };
 
+export type PeriodTotals = { cents: number; orderCount: number; returnedCount: number };
+
 export type SalesSummary = {
-  cents: number;
-  previousCents: number;
-  orderCount: number;
-  averageCents: number;
-  returnedCount: number;
+  current: PeriodTotals;
+  previous: PeriodTotals;
   points: SalesPoint[];
   products: ProductSales[];
   channels: ChannelSales[];
@@ -30,27 +29,25 @@ export function summarizeSales(orders: Order[], filter: SalesFilter, today: Day)
   });
   const products = new Map<string, ProductSales>();
   const byChannel = new Map<Channel, number>();
-  let cents = 0;
-  let previousCents = 0;
-  let orderCount = 0;
-  let returnedCount = 0;
+  const current: PeriodTotals = { cents: 0, orderCount: 0, returnedCount: 0 };
+  const previous: PeriodTotals = { cents: 0, orderCount: 0, returnedCount: 0 };
 
   for (const order of orders) {
     if (filter.channel !== "all" && order.channel !== filter.channel) continue;
     const age = daysBetween(order.placedOn, today);
     if (age < 0 || age >= period * 2) continue;
     const total = orderTotal(order);
+    const totals = age < period ? current : previous;
+    totals.cents += total;
+    totals.orderCount += 1;
+    if (order.fulfillment.status === "returned") totals.returnedCount += 1;
 
     if (age >= period) {
       points[period * 2 - 1 - age].previousCents += total;
-      previousCents += total;
       continue;
     }
 
     points[period - 1 - age].cents += total;
-    cents += total;
-    orderCount += 1;
-    if (order.fulfillment.status === "returned") returnedCount += 1;
     byChannel.set(order.channel, (byChannel.get(order.channel) ?? 0) + total);
     for (const line of order.lines) {
       const sales = products.get(line.product) ?? { product: line.product, units: 0, cents: 0 };
@@ -61,23 +58,22 @@ export function summarizeSales(orders: Order[], filter: SalesFilter, today: Day)
   }
 
   return {
-    cents,
-    previousCents,
-    orderCount,
-    averageCents: orderCount === 0 ? 0 : cents / orderCount,
-    returnedCount,
+    current,
+    previous,
     points,
     products: [...products.values()].sort((a, b) => b.cents - a.cents),
     channels: CHANNELS.filter((channel) => byChannel.has(channel)).map((channel) => {
       const channelCents = byChannel.get(channel) ?? 0;
-      return { channel, cents: channelCents, share: channelCents / cents };
+      return { channel, cents: channelCents, share: channelCents / current.cents };
     }),
   };
 }
 
-export function describeChange(current: number, previous: number): string {
-  if (previous === 0) return "with nothing to compare in";
-  const percent = Math.round(((current - previous) / previous) * 100);
-  if (percent === 0) return "about the same as";
-  return percent > 0 ? `${percent}% more than` : `${-percent}% less than`;
+export function averageOrder({ cents, orderCount }: PeriodTotals): number {
+  return orderCount === 0 ? 0 : cents / orderCount;
+}
+
+/** The change as a ratio (0.12 is 12% more), or null when there is nothing to compare with. */
+export function changeRatio(current: number, previous: number): number | null {
+  return previous === 0 ? null : (current - previous) / previous;
 }

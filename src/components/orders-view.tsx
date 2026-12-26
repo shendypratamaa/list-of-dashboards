@@ -1,14 +1,23 @@
 "use client";
 
+import { CircleCheckIcon, SearchIcon } from "lucide-react";
 import { useMemo, useState } from "react";
-import { filterOrders, STATUS_LABELS, type OrderFilter, type OrderStatus } from "@/lib/orders";
-import { OrderPanel } from "./order-panel";
+import { Input } from "@/components/ui/input";
+import { filterOrders, STATUS_LABELS, type OrderFilter } from "@/lib/orders";
+import { FilterSelect } from "./filter-select";
+import { OrderSheet } from "./order-sheet";
 import { useOrders } from "./orders-provider";
+import { OrdersSkeleton } from "./orders-skeleton";
 import { OrdersTable } from "./orders-table";
-import { SiteHeader } from "./site-header";
+import { PageHeader } from "./page-header";
 
-const STATUSES: OrderFilter["status"][] = ["to-ship", "shipped", "delivered", "returned", "all"];
-const statusLabel = (status: OrderStatus | "all") => (status === "all" ? "All" : STATUS_LABELS[status]);
+const STATUS_OPTIONS: { value: OrderFilter["status"]; label: string }[] = [
+  { value: "to-ship", label: STATUS_LABELS["to-ship"] },
+  { value: "shipped", label: STATUS_LABELS.shipped },
+  { value: "delivered", label: STATUS_LABELS.delivered },
+  { value: "returned", label: STATUS_LABELS.returned },
+  { value: "all", label: "All orders" },
+];
 
 export function OrdersView() {
   const { orders, ship } = useOrders();
@@ -16,63 +25,54 @@ export function OrdersView() {
   const [openId, setOpenId] = useState<string | null>(null);
   const [notice, setNotice] = useState("");
 
-  const visible = useMemo(() => filterOrders(orders, filter), [orders, filter]);
-  const openOrder = orders.find((order) => order.id === openId);
+  const visible = useMemo(() => orders && filterOrders(orders, filter), [orders, filter]);
 
   return (
     <>
-      <SiteHeader current="Orders" />
-      <main className="mx-auto w-full max-w-6xl px-5 pt-10 sm:px-8">
-        <h1 className="text-3xl font-bold">Orders</h1>
-
-        <div className="mt-6 flex flex-wrap items-end justify-between gap-4">
-          <fieldset className="flex flex-wrap gap-1.5">
-            <legend className="sr-only">Status</legend>
-            {STATUSES.map((status) => (
-              <label
-                key={status}
-                className="cursor-pointer rounded-full px-4 py-1.5 has-checked:bg-pine has-checked:text-white has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-webbing not-has-checked:hover:bg-line"
-              >
-                <input
-                  type="radio"
-                  name="status"
-                  className="sr-only"
-                  checked={filter.status === status}
-                  onChange={() => setFilter({ ...filter, status })}
-                />
-                {statusLabel(status)}
-              </label>
-            ))}
-          </fieldset>
-          <label className="w-full sm:w-72">
-            <span className="mb-1 block text-sm text-ink-soft">Search by order, customer or city</span>
-            <input
+      <PageHeader title="Orders" />
+      <div className="grid gap-4 p-4 lg:p-6">
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="relative w-full sm:w-72">
+            <SearchIcon
+              aria-hidden
+              className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground"
+            />
+            <Input
               type="search"
+              aria-label="Search orders"
+              placeholder="Search order, customer or city"
               value={filter.search}
               onChange={(event) => setFilter({ ...filter, search: event.target.value })}
-              className="w-full rounded border border-ink-soft bg-white px-3 py-2"
+              className="pl-8"
             />
-          </label>
+          </div>
+          <FilterSelect
+            label="Status"
+            value={filter.status}
+            options={STATUS_OPTIONS}
+            onChange={(status) => setFilter({ ...filter, status })}
+          />
+          <p role="status" className="flex items-center gap-1.5 text-sm sm:ml-auto">
+            {notice && (
+              <>
+                <CircleCheckIcon aria-hidden className="size-4 text-chart-1" />
+                {notice}
+              </>
+            )}
+          </p>
         </div>
+        {visible ? <OrdersTable orders={visible} onOpen={setOpenId} /> : <OrdersSkeleton />}
+      </div>
 
-        <p role="status" className="mt-5 min-h-6 font-semibold text-moss">
-          {notice}
-        </p>
-        <OrdersTable orders={visible} onOpen={setOpenId} />
-      </main>
-
-      {openOrder && (
-        <OrderPanel
-          key={openOrder.id}
-          order={openOrder}
-          onClose={() => setOpenId(null)}
-          onShip={(shipment) => {
-            ship(openOrder.id, shipment);
-            setNotice(`Order ${openOrder.id} marked as shipped with ${shipment.carrier}.`);
-            setOpenId(null);
-          }}
-        />
-      )}
+      <OrderSheet
+        order={orders?.find((order) => order.id === openId)}
+        onClose={() => setOpenId(null)}
+        onShip={(id, shipment) => {
+          ship(id, shipment);
+          setNotice(`Order ${id} marked as shipped with ${shipment.carrier}.`);
+          setOpenId(null);
+        }}
+      />
     </>
   );
 }

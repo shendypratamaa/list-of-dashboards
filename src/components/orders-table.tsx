@@ -11,8 +11,13 @@ import {
   tableFeatures,
   useTable,
 } from "@tanstack/react-table";
+import { ArrowDownIcon, ArrowUpIcon, ChevronLeftIcon, ChevronRightIcon, ChevronsUpDownIcon } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { formatDay, formatMoney, plural } from "@/lib/format";
-import { orderTotal, STATUS_LABELS, type Order } from "@/lib/orders";
+import { orderTotal, type Order } from "@/lib/orders";
+import { cn } from "@/lib/utils";
+import { StatusBadge } from "./status-badge";
 
 const features = tableFeatures({
   rowSortingFeature,
@@ -29,19 +34,26 @@ const columns = helper.columns([
   helper.accessor("customer", { header: "Customer" }),
   helper.accessor("city", { header: "City" }),
   helper.accessor("channel", { header: "Channel" }),
-  helper.accessor((order) => STATUS_LABELS[order.fulfillment.status], { id: "status", header: "Status" }),
+  helper.accessor((order) => order.fulfillment.status, {
+    id: "status",
+    header: "Status",
+    cell: (cell) => <StatusBadge status={cell.getValue()} />,
+  }),
   helper.accessor(orderTotal, { id: "total", header: "Total", cell: (cell) => formatMoney(cell.getValue()) }),
 ]);
 
-const COLUMN_CLASSES: Record<string, string> = {
-  placedOn: "whitespace-nowrap",
+export const COLUMN_CLASSES: Record<string, string> = {
+  customer: "max-w-32 truncate sm:max-w-none",
   city: "hidden lg:table-cell",
   channel: "hidden md:table-cell",
   status: "hidden sm:table-cell",
-  total: "text-right",
+  total: "text-right tabular-nums",
 };
 
-const ARIA_SORT = { asc: "ascending", desc: "descending" } as const;
+const SORT_ICONS = { asc: ArrowUpIcon, desc: ArrowDownIcon, none: ChevronsUpDownIcon };
+const ARIA_SORT = { asc: "ascending", desc: "descending", none: "none" } as const;
+
+export const PAGE_SIZE = 12;
 
 export function OrdersTable({ orders, onOpen }: { orders: Order[]; onOpen: (id: string) => void }) {
   const table = useTable({
@@ -50,92 +62,95 @@ export function OrdersTable({ orders, onOpen }: { orders: Order[]; onOpen: (id: 
     data: orders,
     getRowId: (order) => order.id,
     enableSortingRemoval: false,
-    initialState: { sorting: [{ id: "placedOn", desc: false }], pagination: { pageIndex: 0, pageSize: 12 } },
+    initialState: { sorting: [{ id: "placedOn", desc: false }], pagination: { pageIndex: 0, pageSize: PAGE_SIZE } },
   });
 
   if (orders.length === 0) {
-    return <p className="rounded-lg bg-white p-8">No orders match. Try another status or a shorter search.</p>;
+    return (
+      <p className="rounded-lg border border-dashed p-10 text-center text-sm text-muted-foreground">
+        No orders match. Try another status or a shorter search.
+      </p>
+    );
   }
 
   return (
-    <>
-      <div className="overflow-hidden rounded-lg bg-white">
-        <table className="w-full text-left max-sm:text-[0.95rem]">
-          <thead>
+    <div className="grid animate-in gap-4 duration-300 fade-in-0">
+      <div className="overflow-hidden rounded-lg border">
+        <Table>
+          <TableHeader className="bg-muted/50">
             {table.getHeaderGroups().map((group) => (
-              <tr key={group.id} className="border-b border-line text-sm text-ink-soft">
+              <TableRow key={group.id}>
                 {group.headers.map((header) => {
-                  const sorted = header.column.getIsSorted();
+                  const direction = header.column.getIsSorted() || "none";
+                  const SortIcon = SORT_ICONS[direction];
+                  const isTotal = header.column.id === "total";
                   return (
-                    <th
+                    <TableHead
                       key={header.id}
-                      scope="col"
-                      aria-sort={sorted ? ARIA_SORT[sorted] : "none"}
-                      className={`px-3 font-medium sm:px-5 ${COLUMN_CLASSES[header.column.id] ?? ""}`}
+                      aria-sort={ARIA_SORT[direction]}
+                      className={cn("sm:px-4", COLUMN_CLASSES[header.column.id])}
                     >
-                      <button
-                        type="button"
+                      <Button
+                        variant="ghost"
+                        size="sm"
                         onClick={header.column.getToggleSortingHandler()}
-                        className="relative cursor-pointer py-3 hover:text-ink"
+                        className={isTotal ? "-mr-2.5 flex-row-reverse" : "-ml-2.5"}
                       >
                         <table.FlexRender header={header} />
-                        <span aria-hidden className="absolute left-full pl-0.5">
-                          {sorted === "asc" ? "↑" : sorted === "desc" ? "↓" : ""}
-                        </span>
-                      </button>
-                    </th>
+                        <SortIcon aria-hidden className={cn(direction === "none" && "text-muted-foreground/60")} />
+                      </Button>
+                    </TableHead>
                   );
                 })}
-              </tr>
+              </TableRow>
             ))}
-          </thead>
-          <tbody>
+          </TableHeader>
+          <TableBody>
             {table.getRowModel().rows.map((row) => (
-              <tr key={row.id} className="border-b border-line last:border-0 hover:bg-mist/60">
+              <TableRow key={row.id}>
                 {row.getAllCells().map((cell) => (
-                  <td key={cell.id} className={`px-3 py-3 sm:px-5 ${COLUMN_CLASSES[cell.column.id] ?? ""}`}>
+                  <TableCell key={cell.id} className={cn("sm:px-4", COLUMN_CLASSES[cell.column.id])}>
                     {cell.column.id === "id" ? (
-                      <button
-                        type="button"
+                      <Button
+                        variant="link"
+                        size="sm"
                         aria-label={`Open order ${row.id}`}
                         onClick={() => onOpen(row.id)}
-                        className="cursor-pointer font-semibold text-moss underline underline-offset-4 hover:text-ink"
+                        className="px-0 underline"
                       >
                         <table.FlexRender cell={cell} />
-                      </button>
+                      </Button>
                     ) : (
                       <table.FlexRender cell={cell} />
                     )}
-                  </td>
+                  </TableCell>
                 ))}
-              </tr>
+              </TableRow>
             ))}
-          </tbody>
-        </table>
+          </TableBody>
+        </Table>
       </div>
 
-      <div className="mt-4 flex items-center justify-between gap-4">
-        <p className="text-ink-soft">
+      <div className="flex items-center justify-between gap-4 text-sm text-muted-foreground">
+        <p>
           {plural(orders.length, "order")}, page {table.state.pagination.pageIndex + 1} of {table.getPageCount()}
         </p>
         <div className="flex gap-2">
-          <PageButton label="Previous" disabled={!table.getCanPreviousPage()} onClick={() => table.previousPage()} />
-          <PageButton label="Next" disabled={!table.getCanNextPage()} onClick={() => table.nextPage()} />
+          <Button
+            variant="outline"
+            size="sm"
+            disabled={!table.getCanPreviousPage()}
+            onClick={() => table.previousPage()}
+          >
+            <ChevronLeftIcon data-icon="inline-start" />
+            Previous
+          </Button>
+          <Button variant="outline" size="sm" disabled={!table.getCanNextPage()} onClick={() => table.nextPage()}>
+            Next
+            <ChevronRightIcon data-icon="inline-end" />
+          </Button>
         </div>
       </div>
-    </>
-  );
-}
-
-function PageButton({ label, disabled, onClick }: { label: string; disabled: boolean; onClick: () => void }) {
-  return (
-    <button
-      type="button"
-      disabled={disabled}
-      onClick={onClick}
-      className="cursor-pointer rounded border border-ink-soft px-4 py-1.5 hover:bg-white disabled:cursor-default disabled:border-line disabled:text-ink-soft disabled:hover:bg-transparent"
-    >
-      {label}
-    </button>
+    </div>
   );
 }
